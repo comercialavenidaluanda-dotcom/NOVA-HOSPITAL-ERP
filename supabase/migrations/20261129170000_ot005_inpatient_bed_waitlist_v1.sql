@@ -77,3 +77,33 @@ with check (
 );
 revoke all on hospital.inpatient_bed_waitlist from anon, authenticated;
 grant select, insert, update on hospital.inpatient_bed_waitlist to authenticated;
+
+create or replace function hospital.guard_inpatient_bed_waitlist_update()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog, hospital
+as $$
+begin
+  if (new.id, new.organization_id, new.facility_id, new.department_id, new.patient_id,
+      new.requested_ward_id, new.requested_bed_type, new.priority, new.clinical_reason,
+      new.notes, new.requested_at, new.created_by, new.created_at)
+     is distinct from
+     (old.id, old.organization_id, old.facility_id, old.department_id, old.patient_id,
+      old.requested_ward_id, old.requested_bed_type, old.priority, old.clinical_reason,
+      old.notes, old.requested_at, old.created_by, old.created_at) then
+    raise exception 'Os dados originais da lista de espera são imutáveis.';
+  end if;
+  if old.status <> 'waiting'
+     or new.status not in ('cancelled','fulfilled')
+     or new.resolved_by is distinct from auth.uid()
+     or new.resolved_at is null then
+    raise exception 'Transição de estado da lista de espera não permitida.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists inpatient_bed_waitlist_guard_update on hospital.inpatient_bed_waitlist;
+create trigger inpatient_bed_waitlist_guard_update
+before update on hospital.inpatient_bed_waitlist
+for each row execute function hospital.guard_inpatient_bed_waitlist_update();
