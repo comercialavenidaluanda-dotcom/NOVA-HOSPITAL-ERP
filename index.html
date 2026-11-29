@@ -1760,13 +1760,13 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   }).join('');
   itemSelect.disabled=!activeItems.length;if(!activeItems.length)itemSelect.innerHTML='<option value="">Sem prescrição activa nesta unidade</option>';
   const logs=await supabase.schema('hospital').from('nursing_medication_administrations')
-   .select('id,prescription_item_id,status,dose_administered,route,administered_at,reason,notes')
+   .select('id,prescription_item_id,status,dose_administered,route,administered_at,reason,notes,double_verification_id')
    .eq('organization_id',org()).eq('admission_id',admissionId).order('administered_at',{ascending:false}).limit(100);
   if(logs.error)throw logs.error;
   const labels={administered:'Administrado',omitted:'Não administrado',refused:'Recusado',held:'Suspenso',unavailable:'Indisponível'};
-  list.innerHTML=logs.data?.length?'<table><thead><tr><th>Data/hora</th><th>Medicamento</th><th>Prescrição</th><th>Resultado</th><th>Dose</th><th>Via registada</th><th>Motivo / observações</th></tr></thead><tbody>'+logs.data.map(x=>{
+  list.innerHTML=logs.data?.length?'<table><thead><tr><th>Data/hora</th><th>Medicamento</th><th>Prescrição</th><th>Resultado</th><th>Dose</th><th>Via registada</th><th>Dupla verificação</th><th>Motivo / observações</th></tr></thead><tbody>'+logs.data.map(x=>{
    const it=allItems.find(y=>y.id===x.prescription_item_id)||{},m=meds.find(y=>y.id===it.medication_id)||{};
-   return '<tr><td>'+esc(new Date(x.administered_at).toLocaleString('pt-AO'))+'</td><td>'+esc(m.generic_name||'Medicamento')+' '+esc(m.strength||'')+'</td><td>'+esc(rx.get(it.prescription_id)||'—')+'</td><td>'+esc(labels[x.status]||x.status)+'</td><td>'+esc(x.dose_administered||it.dose||'—')+'</td><td>'+esc(x.route||it.route||'—')+'</td><td>'+esc(x.reason||x.notes||'—')+'</td></tr>';
+   return '<tr><td>'+esc(new Date(x.administered_at).toLocaleString('pt-AO'))+'</td><td>'+esc(m.generic_name||'Medicamento')+' '+esc(m.strength||'')+'</td><td>'+esc(rx.get(it.prescription_id)||'—')+'</td><td>'+esc(labels[x.status]||x.status)+'</td><td>'+esc(x.dose_administered||it.dose||'—')+'</td><td>'+esc(x.route||it.route||'—')+'</td><td>'+(x.double_verification_id?'Confirmada · '+esc(x.double_verification_id.slice(0,8)):'Não aplicável')+'</td><td>'+esc(x.reason||x.notes||'—')+'</td></tr>';
   }).join('')+'</tbody></table>':'<div class="empty">Sem administrações registadas neste internamento.</div>';
   if(reconHost){
    const rr=await supabase.schema('hospital').from('v_medication_reconciliation')
