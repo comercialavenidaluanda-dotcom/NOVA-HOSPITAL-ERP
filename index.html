@@ -1610,6 +1610,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
  }
  function renderPharmacyWorkspace(){
   return pageHead('Farmácia e Aprovisionamento','Gestão farmacêutica · NOVA HOSPITAL ERP')+
+  '<section class="panel"><div class="panel-head"><div><h2>Resumo operacional da farmácia</h2><p class="small muted">Indicadores calculados a partir do catálogo, dos lotes e dos saldos actuais.</p></div><span class="status">Actualização em tempo real</span></div><div class="grid" id="pharmacyDashboard">'+stat('Medicamentos activos','—','Catálogo')+stat('Stock abaixo do mínimo','—','Repor')+stat('Lotes a expirar em 30 dias','—','Validade')+stat('Lotes expirados com saldo','—','Bloqueados')+stat('Locais activos','—','Armazenamento')+stat('Encomendas em aberto','—','Aprovisionamento')+'</div><div id="pharmacyStockAlerts" class="table-wrap"><div class="empty">A calcular alertas de stock e validade…</div></div></section>'+
   '<section class="panel"><div class="panel-head"><div><h2>Catálogo de medicamentos</h2><p class="small muted">Registe denominação, forma, dosagem, via e parâmetros de reposição. Não configure posologia clínica padrão como substituto da prescrição.</p></div><button class="btn btn-outline" id="pharmacyRefresh">Actualizar</button></div>'+
   '<form id="pharmacyMedicationForm"><div class="form-grid"><div class="field"><label>Código interno *</label><input id="phMedCode" required maxlength="40" placeholder="MED-0001"></div><div class="field"><label>Denominação comum internacional *</label><input id="phMedName" required maxlength="180"></div><div class="field"><label>Nome comercial</label><input id="phMedBrand" maxlength="180"></div><div class="field"><label>Forma farmacêutica *</label><input id="phMedForm" required maxlength="100" placeholder="Comprimido, solução, ampola…"></div><div class="field"><label>Dosagem / concentração *</label><input id="phMedStrength" required maxlength="100" placeholder="Ex.: 500 mg"></div><div class="field"><label>Via de administração</label><input id="phMedRoute" maxlength="100"></div><div class="field"><label>Código ATC</label><input id="phMedAtc" maxlength="20"></div><div class="field"><label>Unidade de stock</label><input id="phMedUnit" value="unidade" maxlength="30"></div><div class="field"><label>Stock mínimo</label><input id="phMedMinimum" type="number" min="0" step="0.001" value="0"></div><div class="field"><label>Quantidade de reposição</label><input id="phMedReorder" type="number" min="0" step="0.001" value="0"></div></div><div class="toolbar"><label><input id="phMedPrescription" type="checkbox" checked> Exige prescrição</label><label><input id="phMedControlled" type="checkbox"> Medicamento sujeito a controlo especial</label><label><input id="phMedAlert" type="checkbox"> Medicamento de alto risco</label></div><button class="btn btn-primary">Guardar medicamento</button></form><div id="pharmacyMedicationList"><div class="empty">A carregar catálogo…</div></div></section>'+
   '<section class="panel"><h2>Fornecedores</h2><form id="pharmacySupplierForm"><div class="form-grid"><div class="field"><label>Código do fornecedor *</label><input id="phSupplierCode" required maxlength="40"></div><div class="field"><label>Denominação legal *</label><input id="phSupplierName" required maxlength="200"></div><div class="field"><label>NIF</label><input id="phSupplierTax" maxlength="40"></div><div class="field"><label>Telefone</label><input id="phSupplierPhone" maxlength="60"></div><div class="field"><label>Email</label><input id="phSupplierEmail" type="email" maxlength="200"></div><div class="field"><label>Contacto</label><input id="phSupplierContact" maxlength="160"></div></div><button class="btn btn-primary">Registar fornecedor</button></form><div id="pharmacySupplierList"><div class="empty">A carregar fornecedores…</div></div></section>'+
@@ -1620,6 +1621,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const workspace=await publicCall('api_pharmacy_workspace',{p_organization_id:org()});
   const meds={data:workspace.medications||[]},suppliers={data:workspace.suppliers||[]},locations={data:workspace.locations||[]},lots={data:workspace.lots||[]},prescriptions={data:workspace.prescriptions||[]},prescriptionItems={data:workspace.prescription_items||[]},purchaseOrders={data:workspace.purchase_orders||[]},facilities={data:workspace.facilities||[]},departments={data:workspace.departments||[]};
   pharmacyWorkspaceData={medications:meds.data,suppliers:suppliers.data,locations:locations.data,lots:lots.data,prescriptions:prescriptions.data,prescriptionItems:prescriptionItems.data,purchaseOrders:purchaseOrders.data};
+  renderPharmacyDashboard();
   const f=$('phLocationFacility'),d=$('phLocationDepartment');
   if(f)f.innerHTML='<option value="">Seleccione a unidade</option>'+facilities.data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
   if(d)d.innerHTML='<option value="">Seleccione o departamento</option>'+departments.data.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
@@ -1643,6 +1645,29 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const medMap=new Map((meds.data||[]).map(x=>[x.id,x]));const locMap=new Map((locations.data||[]).map(x=>[x.id,x]));
   const st=$('pharmacyStockList');if(st){const rows=(lots.data||[]).map(x=>({...x,med:medMap.get(x.medication_id),loc:locMap.get(x.stock_location_id)})).filter(x=>x.med);st.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Medicamento</th><th>Local</th><th>Lote</th><th>Validade</th><th>Disponível</th><th>Estado</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.med.generic_name)+' · '+esc(x.med.strength)+'</td><td>'+esc(x.loc?.location_name||'—')+'</td><td>'+esc(x.lot_number)+'</td><td>'+esc(x.expiry_date)+'</td><td>'+Number(x.quantity_available).toLocaleString('pt-AO')+' '+esc(x.med.unit_of_measure)+'</td><td>'+esc(x.status)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem lotes ou saldos registados.</div>'}
  }
+ function renderPharmacyDashboard(){
+  const meds=pharmacyWorkspaceData.medications||[],lots=pharmacyWorkspaceData.lots||[],locations=pharmacyWorkspaceData.locations||[],orders=pharmacyWorkspaceData.purchaseOrders||[];
+  const today=new Date().toISOString().slice(0,10),limit=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+  const usable=lots.filter(x=>x.status==='available'&&x.expiry_date>today&&Number(x.quantity_available)>0);
+  const stockByMedication=new Map();
+  usable.forEach(x=>stockByMedication.set(x.medication_id,(stockByMedication.get(x.medication_id)||0)+Number(x.quantity_available||0)));
+  const lowStock=meds.filter(x=>x.active&&Number(x.minimum_stock||0)>0&&(stockByMedication.get(x.id)||0)<Number(x.minimum_stock));
+  const expiring=usable.filter(x=>x.expiry_date<=limit);
+  const expired=lots.filter(x=>Number(x.quantity_available)>0&&x.expiry_date<=today);
+  const recalled=lots.filter(x=>x.status==='recalled'&&Number(x.quantity_available)>0);
+  const activeLocations=locations.filter(x=>x.status==='active');
+  const openOrders=orders.filter(x=>['draft','submitted','approved','partially_received'].includes(x.status));
+  const dashboard=$('pharmacyDashboard');
+  if(dashboard)dashboard.innerHTML=stat('Medicamentos activos',meds.filter(x=>x.active).length,'Catálogo')+stat('Stock abaixo do mínimo',lowStock.length,'Repor')+stat('Lotes a expirar em 30 dias',expiring.length,'Validade')+stat('Lotes expirados com saldo',expired.length,'Bloqueados')+stat('Locais activos',activeLocations.length,'Armazenamento')+stat('Encomendas em aberto',openOrders.length,'Aprovisionamento');
+  const medMap=new Map(meds.map(x=>[x.id,x]));
+  const rows=[];
+  lowStock.forEach(x=>rows.push({kind:'Stock baixo',name:x.generic_name+' · '+x.strength,detail:'Disponível '+(stockByMedication.get(x.id)||0)+' / mínimo '+Number(x.minimum_stock),date:'—'}));
+  expired.forEach(x=>rows.push({kind:'Lote expirado',name:(medMap.get(x.medication_id)?.generic_name||'Medicamento')+' · '+x.lot_number,detail:'Saldo '+Number(x.quantity_available),date:x.expiry_date}));
+  expiring.forEach(x=>rows.push({kind:'A expirar',name:(medMap.get(x.medication_id)?.generic_name||'Medicamento')+' · '+x.lot_number,detail:'Saldo '+Number(x.quantity_available),date:x.expiry_date}));
+  recalled.forEach(x=>rows.push({kind:'Recolhido',name:(medMap.get(x.medication_id)?.generic_name||'Medicamento')+' · '+x.lot_number,detail:'Saldo '+Number(x.quantity_available),date:x.expiry_date}));
+  const alertEl=$('pharmacyStockAlerts');
+  if(alertEl)alertEl.innerHTML=rows.length?'<h3>Alertas que exigem atenção</h3><table><thead><tr><th>Alerta</th><th>Medicamento / lote</th><th>Detalhe</th><th>Validade</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.kind)+'</b></td><td>'+esc(x.name)+'</td><td>'+esc(x.detail)+'</td><td>'+esc(x.date)+'</td></tr>').join('')+'</tbody></table>':'<div class="notice">Sem alertas de stock mínimo ou validade com os dados actualmente registados.</div>';
+ }
  function renderPharmacyDispenseItems(){
   const p=$('phDispensePrescription'),i=$('phDispenseItem'),l=$('phDispenseLot');if(!p||!i||!l)return;
   const rows=pharmacyWorkspaceData.prescriptionItems.filter(x=>x.prescription_id===p.value);
@@ -1653,6 +1678,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const i=$('phDispenseItem'),l=$('phDispenseLot');if(!i||!l)return;
   const med=i.selectedOptions[0]?.dataset.med;
   const rows=pharmacyWorkspaceData.lots.filter(x=>x.medication_id===med&&x.status==='available'&&Number(x.quantity_available)>0&&x.expiry_date>new Date().toISOString().slice(0,10));
+  rows.sort((a,b)=>a.expiry_date.localeCompare(b.expiry_date));
   l.innerHTML='<option value="">Seleccione o lote</option>'+rows.map(x=>{const loc=pharmacyWorkspaceData.locations.find(y=>y.id===x.stock_location_id);return '<option value="'+esc(x.id)+'" data-location="'+esc(x.stock_location_id)+'">'+esc(x.lot_number)+' · '+esc(x.expiry_date)+' · saldo '+esc(x.quantity_available)+' · '+esc(loc?.location_name||'Local')+'</option>'}).join('');
  }
  async function receivePharmacyStock(e){
