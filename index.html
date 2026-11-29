@@ -1714,6 +1714,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const admissionOptions='<option value="">Seleccione o internamento</option>'+nursingAdmissions.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.admission_number)+' · Paciente '+esc(a.patient_id.slice(0,8))+'</option>').join(''); const marAdmission=$('nursingMarAdmission');if(marAdmission)marAdmission.innerHTML=admissionOptions;
   const select=$('nursingAdmission');if(select)select.innerHTML=admissionOptions;
   const fluidAdmission=$('nursingFluidAdmission');if(fluidAdmission){const previousFluid=fluidAdmission.value;fluidAdmission.innerHTML=admissionOptions;if(nursingAdmissions.some(a=>a.id===previousFluid))fluidAdmission.value=previousFluid;}
+  const fluidDate=$('nursingFluidOccurredAt');if(fluidDate&&!fluidDate.value)fluidDate.value=new Date().toISOString().slice(0,16);
   const handoverAdmission=$('nursingHandoverAdmission');if(handoverAdmission){const previous=handoverAdmission.value;handoverAdmission.innerHTML=admissionOptions;if(nursingAdmissions.some(a=>a.id===previous))handoverAdmission.value=previous;await loadNursingHandoverRecipients();}
   $('nursingStats').innerHTML=stat('Internados activos',String(nursingAdmissions.length),'Admissões em curso')+stat('Avaliações registadas',String(nursingAssessments.length),'Últimos 50 registos')+stat('Passagens de turno',String(nursingHandovers.length),'Últimos 30 registos');
   const val=(x)=>x===null||x===undefined?'—':esc(x);
