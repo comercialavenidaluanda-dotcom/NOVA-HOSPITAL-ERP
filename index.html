@@ -1697,9 +1697,9 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const itemSelect=$('nursingMarItem'),list=$('nursingMarList');if(!itemSelect||!list)return;itemSelect.disabled=true;itemSelect.innerHTML='<option value="">A consultar prescrições…</option>';
   if(!admissionId){itemSelect.innerHTML='<option value="">Seleccione internamento</option>';list.innerHTML='<div class="empty">Seleccione um internamento.</div>';return;}
   const admission=nursingAdmissions.find(a=>a.id===admissionId);if(!admission)throw new Error('Internamento não encontrado.');
-  const pr=await supabase.schema('pharmacy').from('prescriptions').select('id,prescription_number,status').eq('organization_id',org()).eq('patient_id',admission.patient_id).in('status',['active','issued']).order('prescribed_at',{ascending:false}).limit(50);if(pr.error)throw pr.error;
+  const pr=await supabase.schema('pharmacy').from('prescriptions').select('id,prescription_number,status').eq('organization_id',org()).eq('patient_id',admission.patient_id).in('status',['active','partially_dispensed']).order('prescribed_at',{ascending:false}).limit(50);if(pr.error)throw pr.error;
   const pids=(pr.data||[]).map(x=>x.id);let items=[];
-  if(pids.length){const ir=await supabase.schema('pharmacy').from('prescription_items').select('id,prescription_id,medication_id,dose,route,frequency,duration,instructions,status').eq('organization_id',org()).in('prescription_id',pids).limit(200);if(ir.error)throw ir.error;items=(ir.data||[]).filter(x=>!['cancelled','discontinued'].includes(x.status));}
+  if(pids.length){const ir=await supabase.schema('pharmacy').from('prescription_items').select('id,prescription_id,medication_id,dose,route,frequency,duration,instructions,status').eq('organization_id',org()).in('prescription_id',pids).limit(200);if(ir.error)throw ir.error;items=(ir.data||[]).filter(x=>['active','partially_dispensed'].includes(x.status));}
   const mids=[...new Set(items.map(x=>x.medication_id))];let meds=[];
   if(mids.length){const mr=await supabase.schema('pharmacy').from('medications').select('id,generic_name,strength').eq('organization_id',org()).in('id',mids);if(mr.error)throw mr.error;meds=mr.data||[];}
   nursingMarItems=items;nursingMarMedications=meds;const rx=new Map((pr.data||[]).map(x=>[x.id,x.prescription_number]));
