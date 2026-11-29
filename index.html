@@ -1597,10 +1597,11 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   return `${pageHead(title,intro)}
   <div class="notice warn">As áreas seleccionadas aparecem conforme o perfil da instituição. A configuração não cria automaticamente departamentos, enfermarias, camas nem registos operacionais.</div>
   <div class="toolbar"><span class="status">${esc(institutionBlueprint?.institution_type||'Tipo por carregar')}</span><span class="status">${configured.length} áreas seleccionadas</span>${activeModuleFilter?'<button class="btn btn-outline small" id="clearModuleFilter">Mostrar todas as áreas</button>':''}</div>
-  <div class="module-grid">${items.map(x=>`<div class="module-card" data-open-module="${esc(x.code)}" role="button" tabindex="0"><div class="module-icon">${x[0]}</div><h3>${esc(x[1])}</h3><p>${esc(x[2])}</p><span class="status warn">${esc(x[3])}</span></div>`).join('')||'<div class="empty">Não existem áreas de serviço seleccionadas no perfil institucional. Abra Instituição → Perfil institucional para configurar.</div>'}</div>`;
+  <div class="module-grid">${items.map(x=>`<div class="module-card" data-open-module="${esc(x.code)}" role="button" tabindex="0"><div class="module-icon">${x[0]}</div><h3>${esc(x[1])}</h3><p>${esc(x[2])}</p><span class="status ${x.code==='pharmacy'?'ok':'warn'}">${esc(x[3])}</span><button type="button" class="btn ${x.code==='pharmacy'?'btn-primary':'btn-outline small'}" data-open-module="${esc(x.code)}">${x.code==='pharmacy'?'ABRIR FARMÁCIA':'Abrir módulo'}</button></div>`).join('')||'<div class="empty">Não existem áreas de serviço seleccionadas no perfil institucional. Abra Instituição → Perfil institucional para configurar.</div>'}</div>`;
  }
  function openHospitalModule(code){
   currentModuleCode=code;activeModuleFilter=code;
+  if(code==='pharmacy'){navigate('moduleWorkspace');return;}
   if(code==='inpatient'){navigate('inpatient');return}
   if(code==='psychology'){navigate('psychology');return}
   if(code==='clinical'){navigate('clinical');return}
