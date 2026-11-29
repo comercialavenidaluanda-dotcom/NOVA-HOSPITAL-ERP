@@ -510,14 +510,15 @@ async function loadReceptionDocuments(){
    for(const z of [w,r,b,a])if(z.error)throw z.error;
    inpatientWards=w.data||[];inpatientRooms=r.data||[];inpatientBeds=b.data||[];inpatientAdmissions=a.data||[];inpatientProfessionals=p.error?[]:(p.data||[]);
    const admissionIds=inpatientAdmissions.map(x=>x.id),patientIds=[...new Set(inpatientAdmissions.map(x=>x.patient_id))];
-   const [patients,events,transferQueue]=await Promise.all([
+   const [patients,events,transferQueue,transferReceipts]=await Promise.all([
     patientIds.length?supabase.schema('patient').from('records').select('id,full_name,preferred_name,patient_number').eq('organization_id',oid).in('id',patientIds):Promise.resolve({data:[],error:null}),
     admissionIds.length?supabase.schema('hospital').from('inpatient_events').select('id,admission_id,event_type,previous_status,new_status,event_data,actor_user_id,occurred_at').eq('organization_id',oid).in('admission_id',admissionIds).order('occurred_at',{ascending:false}).limit(100):Promise.resolve({data:[],error:null}),
-    supabase.schema('hospital').from('inpatient_transfer_document_queue').select('*').eq('organization_id',oid).eq('status','pending').order('created_at',{ascending:false}).limit(50)
+    supabase.schema('hospital').from('inpatient_transfer_document_queue').select('*').eq('organization_id',oid).order('created_at',{ascending:false}).limit(100),
+    supabase.schema('hospital').from('inpatient_transfer_document_receipts').select('*').eq('organization_id',oid).order('received_at',{ascending:false}).limit(100)
    ]);
    if(patients.error)console.warn('Nomes dos pacientes indisponíveis:',patients.error.message);
-   if(events.error)throw events.error;if(transferQueue.error)throw transferQueue.error;
-   inpatientPatients=patients.data||[];inpatientEvents=events.data||[];inpatientTransferQueue=transferQueue.data||[];
+   if(events.error)throw events.error;if(transferQueue.error)throw transferQueue.error;if(transferReceipts.error)throw transferReceipts.error;
+   inpatientPatients=patients.data||[];inpatientEvents=events.data||[];inpatientTransferQueue=transferQueue.data||[];inpatientTransferReceipts=transferReceipts.data||[];
    renderInpatientWorkspace();
   }catch(err){host.innerHTML='<div class="notice error">'+esc(err.message||'Não foi possível carregar internamento.')+'</div>';toast(err.message||'Falha ao carregar internamento.','error');}
  }
@@ -544,8 +545,11 @@ async function loadReceptionDocuments(){
   const roomGroups=new Map();mapBeds.forEach(b=>{const key=b.room_id||'sem-quarto';if(!roomGroups.has(key))roomGroups.set(key,[]);roomGroups.get(key).push(b)});
   $('ipBedsList').innerHTML=mapBeds.length?'<div class="inpatient-bed-map">'+[...roomGroups.entries()].map(([roomId,items])=>'<section class="inpatient-room"><h4>'+esc(roomMap.get(roomId)||'Quarto não identificado')+' <span class="small muted">· '+items.length+' cama(s)</span></h4>'+items.map(b=>{const adm=active.find(a=>a.current_bed_id===b.id),patient=adm?inpatientPatients.find(p=>p.id===adm.patient_id):null;return '<div class="inpatient-bed state-'+esc(b.status)+'"><div class="bed-symbol" aria-hidden="true">▰</div><div class="bed-info"><strong>'+esc(b.bed_code)+'</strong><small>'+esc(b.label||b.bed_type||'Cama hospitalar')+(patient?' · '+esc(patient.preferred_name||patient.full_name):'')+'</small></div><span class="bed-state">'+esc(bedStatusLabels[b.status]||b.status)+'</span></div>'}).join('')+'</section>').join('')+'</div>':'<div class="inpatient-map-empty">'+(inpatientBeds.length?'Nenhuma cama corresponde aos filtros seleccionados nesta unidade e departamento.':'Sem camas registadas. Configure enfermarias, quartos e camas reais.')+'</div>';
   $('ipAdmissionsList').innerHTML=active.length?'<table><thead><tr><th>N.º admissão</th><th>Paciente</th><th>Admitido em</th><th>Cama</th><th>Previsão de alta</th></tr></thead><tbody>'+active.map(a=>{const p=inpatientPatients.find(x=>x.id===a.patient_id);return '<tr><td><b>'+esc(a.admission_number)+'</b></td><td>'+esc(p?.preferred_name||p?.full_name||'Paciente')+'<div class="small muted">'+esc(p?.patient_number||'')+'</div></td><td>'+esc(new Date(a.admitted_at).toLocaleString('pt-AO'))+'</td><td>'+esc(inpatientBeds.find(b=>b.id===a.current_bed_id)?.bed_code||'—')+'</td><td>'+esc(a.expected_discharge_at?new Date(a.expected_discharge_at).toLocaleString('pt-AO'):'—')+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">Não existem internamentos activos.</div>';
-  const queueHost=$('ipTransferQueueList');if(queueHost)queueHost.innerHTML=inpatientTransferQueue.length?'<div class="notice warn"><b>Guias de transferência pendentes</b><p class="small muted">A transferência já está registada. Emita a guia sem repetir o movimento.</p><div class="table-wrap"><table><thead><tr><th>Data</th><th>Referência</th><th>Estado</th><th></th></tr></thead><tbody>'+inpatientTransferQueue.map(j=>'<tr><td>'+esc(new Date(j.created_at).toLocaleString('pt-AO'))+'</td><td>'+esc(j.movement_id.slice(0,8).toUpperCase())+'</td><td>'+esc(j.last_error||'Pendente')+'</td><td><button type="button" class="btn btn-outline small" data-ip-transfer-retry="'+esc(j.id)+'">Emitir guia</button></td></tr>').join('')+'</tbody></table></div></div>':'<div class="small muted">Não existem guias de transferência pendentes.</div>';
+  const queueHost=$('ipTransferQueueList');
+  if(queueHost)queueHost.innerHTML=inpatientTransferQueue.length?'<div class="notice"><b>Motor documental de transferências</b><p class="small muted">Consulte a guia emitida, volte a tentar emissões pendentes e confirme a recepção documental. A confirmação fica registada sem alterar a guia original.</p><div class="table-wrap"><table><thead><tr><th>Data</th><th>Referência</th><th>Estado documental</th><th>Recepção</th><th>Acções</th></tr></thead><tbody>'+inpatientTransferQueue.map(j=>{const receipt=inpatientTransferReceipts.find(x=>x.queue_id===j.id);return '<tr><td>'+esc(new Date(j.created_at).toLocaleString('pt-AO'))+'</td><td>'+esc(j.movement_id.slice(0,8).toUpperCase())+'</td><td>'+ (j.status==='issued'?'<span class="status ok">Guia emitida</span>':'<span class="status warn">Pendente de emissão</span>')+(j.last_error?'<div class="small muted">'+esc(j.last_error)+'</div>':'')+'</td><td>'+(receipt?'<span class="status ok">Recebida</span><div class="small muted">'+esc(new Date(receipt.received_at).toLocaleString('pt-AO'))+'</div>':'<span class="small muted">A aguardar confirmação</span>')+'</td><td>'+(j.status==='pending'?'<button type="button" class="btn btn-outline small" data-ip-transfer-retry="'+esc(j.id)+'">Emitir guia</button>':'<button type="button" class="btn btn-outline small" data-ip-transfer-open="'+esc(j.id)+'">Abrir / PDF</button> '+(!receipt?'<button type="button" class="btn btn-primary small" data-ip-transfer-ack="'+esc(j.id)+'">Confirmar recepção</button>':''))+'</td></tr>'}).join('')+'</tbody></table></div></div>':'<div class="small muted">Ainda não existem transferências documentais.</div>';
   queueHost?.querySelectorAll('[data-ip-transfer-retry]').forEach(b=>b.addEventListener('click',()=>retryInpatientTransferDocument(b.dataset.ipTransferRetry)));
+  queueHost?.querySelectorAll('[data-ip-transfer-ack]').forEach(b=>b.addEventListener('click',()=>acknowledgeInpatientTransferReceipt(b.dataset.ipTransferAck).catch(err=>toast(err.message||'Falha ao confirmar recepção','error'))));
+  queueHost?.querySelectorAll('[data-ip-transfer-open]').forEach(b=>b.addEventListener('click',()=>openInpatientTransferDocument(b.dataset.ipTransferOpen).catch(err=>toast(err.message||'Falha ao abrir guia','error'))));
   $('ipEventsList').innerHTML=inpatientEvents.length?'<table><thead><tr><th>Data</th><th>Admissão</th><th>Evento</th><th>Detalhe / evolução</th></tr></thead><tbody>'+inpatientEvents.map(ev=>{const a=inpatientAdmissions.find(x=>x.id===ev.admission_id);return '<tr><td>'+esc(new Date(ev.occurred_at).toLocaleString('pt-AO'))+'</td><td>'+esc(a?.admission_number||'—')+'</td><td>'+esc(({admitted:'Admissão',transferred:'Transferência',clinical_update:'Evolução clínica',discharged:'Alta',cancelled:'Cancelamento',bed_assigned:'Atribuição de cama'})[ev.event_type]||ev.event_type)+'</td><td style="white-space:normal;max-width:480px">'+esc(ev.event_data?.note||ev.event_data?.reason||JSON.stringify(ev.event_data||{}))+'</td></tr>'}).join('')+'</tbody></table>':'<div class="empty">Ainda não existem eventos de internamento.</div>';
  }
  async function createInpatientWard(e){e.preventDefault();const f=$('ipFacility').value,d=$('ipDepartment').value;if(!f||!d)throw new Error('Seleccione unidade e departamento.');const {error}=await supabase.schema('hospital').from('wards').insert({organization_id:org(),facility_id:f,department_id:d,ward_code:$('ipWardCode').value.trim(),name:$('ipWardName').value.trim(),ward_type:$('ipWardType').value,gender_policy:$('ipWardGender').value,status:'active',created_by:currentUser.id});if(error)throw error;$('ipWardForm').reset();toast('Enfermaria criada.');await loadInpatientWorkspace();}
@@ -573,7 +577,25 @@ async function loadReceptionDocuments(){
    return result;
   }catch(err){await queue.update({attempts:(job.attempts||0)+1,last_error:String(err.message||'Falha documental').slice(0,1000),updated_at:new Date().toISOString()}).eq('id',job.id).eq('status','pending');throw err;}
  }
- let inpatientTransferQueue=[];
+ let inpatientTransferQueue=[],inpatientTransferReceipts=[];
+ async function openInpatientTransferDocument(jobId){
+  const job=inpatientTransferQueue.find(x=>x.id===jobId);if(!job||job.status!=='issued'||!job.issued_document_id)throw new Error('A guia ainda não foi emitida.');
+  const docs=await publicCall('api_list_accessible_issued_documents',{p_organization_id:org(),p_from:new Date(Date.now()-3650*86400000).toISOString(),p_to:new Date(Date.now()+86400000).toISOString(),p_limit:500});
+  const doc=(docs||[]).find(x=>x.id===job.issued_document_id);if(!doc)throw new Error('A guia não está disponível no arquivo para as suas permissões.');
+  await printIssuedDocument(doc);
+ }
+ async function acknowledgeInpatientTransferReceipt(jobId){
+  const job=inpatientTransferQueue.find(x=>x.id===jobId);if(!job||job.status!=='issued'||!job.issued_document_id)throw new Error('Só é possível confirmar uma guia já emitida.');
+  if(inpatientTransferReceipts.some(x=>x.queue_id===job.id))throw new Error('A recepção desta guia já foi confirmada.');
+  const {error}=await supabase.schema('hospital').from('inpatient_transfer_document_receipts').insert({
+   organization_id:job.organization_id,facility_id:job.facility_id,department_id:job.department_id,
+   admission_id:job.admission_id,movement_id:job.movement_id,queue_id:job.id,
+   issued_document_id:job.issued_document_id,received_by:currentUser.id,received_at:new Date().toISOString()
+  });
+  if(error)throw error;
+  toast('Recepção da guia confirmada e registada.');
+  await loadInpatientWorkspace();
+ }
  async function retryInpatientTransferDocument(jobId){
   const job=inpatientTransferQueue.find(x=>x.id===jobId);if(!job)return;
   const btn=document.querySelector('[data-ip-transfer-retry="'+jobId+'"]');if(btn)btn.disabled=true;
