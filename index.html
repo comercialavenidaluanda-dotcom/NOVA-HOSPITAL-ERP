@@ -490,7 +490,7 @@ async function loadReceptionDocuments(){
  '<section class="panel"><h2>Internamentos activos</h2><div id="ipAdmissionsList" class="table-wrap"><div class="empty">A carregar admissões…</div></div></section>'+
  '<section class="panel"><h2>Notas de evolução clínica</h2><p class="small muted">Registo de evolução associado a uma admissão activa, com identificação do profissional autenticado e trilho de auditoria.</p><form id="ipProgressForm"><div class="field"><label>Internamento activo</label><select id="ipProgressAdmission" required></select></div><div class="field"><label>Nota clínica *</label><textarea id="ipProgressNote" rows="4" maxlength="5000" minlength="5" required></textarea></div><button class="btn btn-primary">Registar evolução</button></form></section>'+
  '<div class="two-col"><section class="panel"><h2>Transferência de cama</h2><form id="ipTransferForm"><div class="field"><label>Internamento activo</label><select id="ipTransferAdmission" required></select></div><div class="field"><label>Destino — unidade, departamento e cama</label><select id="ipTransferBed" required></select><p class="small muted">São apresentadas camas disponíveis nas unidades e departamentos a que tem acesso. A recepção será confirmada pelo serviço de destino.</p></div><div class="field"><label>Motivo da transferência *</label><textarea id="ipTransferReason" rows="2" required maxlength="1000"></textarea></div><button class="btn btn-primary">Registar transferência e emitir guia</button></form><div id="ipTransferDocumentStatus" class="small muted" aria-live="polite"></div><div id="ipTransferQueueList" class="small"></div></section>'+
- '<section class="panel"><h2>Alta hospitalar</h2><form id="ipDischargeForm"><div class="field"><label>Internamento activo</label><select id="ipDischargeAdmission" required></select></div><div class="field"><label>Destino após alta</label><input id="ipDischargeDestination" maxlength="200" placeholder="Domicílio, outra unidade…"></div><div class="field"><label>Resumo de alta *</label><textarea id="ipDischargeSummary" rows="3" maxlength="5000" required></textarea></div><button class="btn btn-primary">Confirmar alta e enviar cama para limpeza</button></form></section></div>'+
+ '<section class="panel"><div class="panel-head"><div><h2>Alta hospitalar segura</h2><p class="small muted">A alta só pode ser concluída depois das três validações independentes.</p></div><button type="button" class="btn btn-outline small" id="ipDischargeRefresh">Actualizar estado</button></div><div class="field"><label>Internamento activo</label><select id="ipDischargeAdmission" required></select></div><div id="ipDischargeReadiness" class="notice warn" aria-live="polite">Seleccione um internamento para consultar as validações.</div><form id="ipDischargeClearanceForm"><h3>Registar validação profissional</h3><div class="form-grid"><div class="field"><label>Tipo de validação</label><select id="ipDischargeClearanceType" required><option value="clinical">Pedido e validação médica</option><option value="nursing">Validação de enfermagem</option><option value="medication">Reconciliação medicamentosa</option></select></div><div class="field"><label>Observações da validação *</label><textarea id="ipDischargeClearanceNotes" rows="2" maxlength="2000" minlength="5" required placeholder="Registe a avaliação efectivamente realizada."></textarea></div></div><button class="btn btn-outline">Registar validação</button></form><div class="divider"></div><form id="ipDischargeForm"><h3>Conclusão da alta</h3><div class="field"><label>Destino após alta</label><input id="ipDischargeDestination" maxlength="200" placeholder="Domicílio, outra unidade…"></div><div class="field"><label>Resumo de alta *</label><textarea id="ipDischargeSummary" rows="3" maxlength="5000" minlength="10" required></textarea></div><button class="btn btn-primary" id="ipDischargeSubmit" disabled>Concluir alta e libertar cama</button><p class="small muted">A cama só passa para limpeza após a confirmação transaccional da alta no servidor.</p></form></section></div>'+
  '<section class="panel"><h2>Histórico de movimentos e eventos</h2><div id="ipEventsList" class="table-wrap"><div class="empty">O histórico será apresentado após carregar admissões.</div></div></section>';
  }
  async function loadInpatientWorkspace(){
@@ -520,6 +520,7 @@ async function loadReceptionDocuments(){
    if(events.error)throw events.error;if(transferQueue.error)throw transferQueue.error;if(bedMovements.error)throw bedMovements.error;
    inpatientPatients=patients.data||[];inpatientEvents=events.data||[];inpatientTransferQueue=transferQueue.data||[];inpatientBedMovements=bedMovements.data||[];
    renderInpatientWorkspace();
+   await loadInpatientDischargeReadiness();
   }catch(err){host.innerHTML='<div class="notice error">'+esc(err.message||'Não foi possível carregar internamento.')+'</div>';toast(err.message||'Falha ao carregar internamento.','error');}
  }
  function renderInpatientWorkspace(){
@@ -603,7 +604,35 @@ async function loadReceptionDocuments(){
   }catch(err){$('ipTransferDocumentStatus').innerHTML='<div class="notice error">'+esc(err.message||'Falha ao transferir cama.')+'</div>';toast(err.message||'Falha ao transferir cama.','error');}
   finally{if(btn)btn.disabled=false;}
  }
- async function dischargeInpatient(e){e.preventDefault();await call('hospital','discharge_inpatient',{p_organization_id:org(),p_admission_id:$('ipDischargeAdmission').value,p_discharge_destination:$('ipDischargeDestination').value.trim(),p_discharge_summary:$('ipDischargeSummary').value.trim()});$('ipDischargeForm').reset();toast('Alta registada. A cama passou para limpeza.');await loadInpatientWorkspace();}
+ async function loadInpatientDischargeReadiness(){
+  const admissionId=$('ipDischargeAdmission')?.value,host=$('ipDischargeReadiness'),button=$('ipDischargeSubmit');
+  if(!host||!button)return;
+  if(!admissionId){host.className='notice warn';host.textContent='Seleccione um internamento activo para consultar as validações.';button.disabled=true;return;}
+  host.className='notice';host.textContent='A verificar validações profissionais…';button.disabled=true;
+  try{
+   const r=await call('hospital','get_inpatient_discharge_readiness',{p_organization_id:org(),p_admission_id:admissionId});
+   const items=[['clinical_cleared','Validação médica'],['nursing_cleared','Validação de enfermagem'],['medication_reconciled','Reconciliação medicamentosa']];
+   host.innerHTML='<b>Estado de prontidão da alta</b><div class="form-grid" style="margin-top:10px">'+items.map(([k,label])=>'<div class="status '+(r?.[k]?'':'warn')+'">'+(r?.[k]?'✓ ':'○ ')+label+': '+(r?.[k]?'Concluída':'Pendente')+'</div>').join('')+'</div><p class="small" style="margin:10px 0 0">'+(r?.ready_for_discharge?'As três validações foram concluídas por profissionais distintos. A alta pode ser finalizada.':'A alta permanece bloqueada até completar todas as validações.')+'</p>';
+   host.className=r?.ready_for_discharge?'notice':'notice warn';button.disabled=!r?.ready_for_discharge;
+  }catch(err){host.className='notice error';host.textContent=err.message||'Não foi possível consultar a prontidão da alta.';button.disabled=true;}
+ }
+ async function submitInpatientDischargeClearance(e){
+  e.preventDefault();const btn=e.submitter;if(btn)btn.disabled=true;
+  try{
+   await call('hospital','record_inpatient_discharge_clearance',{p_organization_id:org(),p_admission_id:$('ipDischargeAdmission').value,p_clearance_type:$('ipDischargeClearanceType').value,p_notes:$('ipDischargeClearanceNotes').value.trim()});
+   $('ipDischargeClearanceNotes').value='';toast('Validação profissional registada com sucesso.');await loadInpatientDischargeReadiness();
+  }finally{if(btn)btn.disabled=false;}
+ }
+ async function dischargeInpatient(e){
+  e.preventDefault();const admissionId=$('ipDischargeAdmission').value;
+  const readiness=await call('hospital','get_inpatient_discharge_readiness',{p_organization_id:org(),p_admission_id:admissionId});
+  if(!readiness?.ready_for_discharge)throw new Error('Alta bloqueada: faltam validações médicas, de enfermagem ou reconciliação medicamentosa.');
+  const btn=$('ipDischargeSubmit');if(btn)btn.disabled=true;
+  try{
+   await call('hospital','discharge_inpatient',{p_organization_id:org(),p_admission_id:admissionId,p_discharge_destination:$('ipDischargeDestination').value.trim(),p_discharge_summary:$('ipDischargeSummary').value.trim()});
+   $('ipDischargeForm').reset();toast('Alta registada. A cama passou para limpeza.');await loadInpatientWorkspace();
+  }finally{if(btn)btn.disabled=false;}
+ }
 
  function renderPsychology(){return `${pageHead('NOVA Psychology & Development','Clínica independente e departamento hospitalar para crianças, adolescentes e famílias.')}<div class="module-grid"><div class="module-card"><div class="module-icon">🧠</div><h3>Avaliação psicológica</h3><p>Estrutura de avaliações e acompanhamento.</p><span class="status off">Integração de interface pendente</span></div><div class="module-card"><div class="module-icon">📅</div><h3>Agenda e sessões</h3><p>Marcações, disponibilidade e sessões clínicas.</p><span class="status off">Integração de interface pendente</span></div><div class="module-card"><div class="module-icon">👨‍👩‍👧</div><h3>Família e consentimentos</h3><p>Responsáveis legais, vínculos e consentimentos.</p><span class="status off">Integração de interface pendente</span></div></div><div class="notice">As tabelas e funções existentes serão ligadas progressivamente. A aprovação de profissionais permanece sob controlo administrativo.</div>`}
  let clinicalPatient=null,clinicalEncounter=null,clinicalDepartments=[];
@@ -2101,7 +2130,10 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   if($('ipAdmissionForm'))$('ipAdmissionForm').addEventListener('submit',e=>createInpatientAdmission(e).catch(err=>toast(err.message||'Falha na admissão','error')));
   if($('ipTransferForm'))$('ipTransferForm').addEventListener('submit',e=>transferInpatientBed(e).catch(err=>toast(err.message||'Falha na transferência','error')));
   if($('ipProgressForm'))$('ipProgressForm').addEventListener('submit',e=>recordInpatientProgress(e).catch(err=>toast(err.message||'Falha ao registar evolução','error')));
+  if($('ipDischargeClearanceForm'))$('ipDischargeClearanceForm').addEventListener('submit',e=>submitInpatientDischargeClearance(e).catch(err=>toast(err.message||'Falha ao registar validação','error')));
   if($('ipDischargeForm'))$('ipDischargeForm').addEventListener('submit',e=>dischargeInpatient(e).catch(err=>toast(err.message||'Falha na alta','error')));
+  if($('ipDischargeAdmission'))$('ipDischargeAdmission').addEventListener('change',()=>loadInpatientDischargeReadiness());
+  if($('ipDischargeRefresh'))$('ipDischargeRefresh').addEventListener('click',()=>loadInpatientDischargeReadiness());
   if($('inpatientRefresh'))$('inpatientRefresh').addEventListener('click',()=>loadInpatientWorkspace().catch(err=>toast(err.message||'Falha ao actualizar internamento','error')));
   if($('ipFacility'))$('ipFacility').addEventListener('change',()=>{const ds=inpatientDepartments.filter(d=>d.facility_id===$('ipFacility').value&&d.department_type!=='administration');$('ipDepartment').innerHTML=ds.map(d=>'<option value="'+esc(d.department_id)+'">'+esc(d.department_name)+'</option>').join('');renderInpatientWorkspace();});
   if($('ipDepartment'))$('ipDepartment').addEventListener('change',renderInpatientWorkspace);
