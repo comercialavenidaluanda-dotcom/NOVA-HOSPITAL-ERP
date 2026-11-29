@@ -1833,6 +1833,12 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   await publicCall('api_acknowledge_nursing_handover',{p_organization_id:org(),p_handover_id:id});
   toast('Recepção da passagem de turno confirmada.');await loadNursingWorkspace();
  }
+ function syncNursingFluidCategories(){
+  const type=$('nursingFluidType'),category=$('nursingFluidCategory');if(!type||!category)return;
+  const options=type.value==='intake'?[['oral','Via oral'],['intravenous','Intravenoso'],['enteral','Enteral'],['other','Outro']]:[['urine','Urina'],['vomit','Vómito'],['drainage','Drenagem'],['other','Outro']];
+  const previous=category.value;category.innerHTML=options.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
+  category.value=options.some(x=>x[0]===previous)?previous:options[0][0];
+ }
  async function loadNursingFluidBalance(admissionId){
   const summary=$('nursingFluidSummary'),host=$('nursingFluidList');if(!summary||!host)return;
   if(!admissionId){summary.innerHTML='<div class="empty">Seleccione um internamento.</div>';host.innerHTML='<div class="empty">Sem movimentos seleccionados.</div>';return;}
@@ -1951,6 +1957,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   if($('nursingAssessmentForm'))$('nursingAssessmentForm').addEventListener('submit',e=>saveNursingAssessment(e).catch(err=>toast(err.message||'Falha ao guardar avaliação','error')));
   if($('nursingFluidAdmission'))$('nursingFluidAdmission').addEventListener('change',e=>loadNursingFluidBalance(e.target.value).catch(err=>toast(err.message||'Falha ao consultar balanço hídrico','error')));
   if($('nursingFluidForm'))$('nursingFluidForm').addEventListener('submit',e=>saveNursingFluidBalance(e).catch(err=>toast(err.message||'Falha ao registar balanço hídrico','error')));
+  if($('nursingFluidType'))$('nursingFluidType').addEventListener('change',syncNursingFluidCategories);syncNursingFluidCategories();
   if($('nursingHandoverAdmission'))$('nursingHandoverAdmission').addEventListener('change',()=>loadNursingHandoverRecipients().catch(err=>toast(err.message||'Falha ao carregar enfermeiros receptores','error'))); if($('nursingMarAdmission'))$('nursingMarAdmission').addEventListener('change',e=>loadNursingMar(e.target.value).catch(err=>toast(err.message||'Falha ao carregar MAR','error'))); if($('nursingMarForm'))$('nursingMarForm').addEventListener('submit',e=>saveNursingMar(e).catch(err=>toast(err.message||'Falha ao registar administração','error')));
   if($('nursingHandoverForm'))$('nursingHandoverForm').addEventListener('submit',e=>saveNursingHandover(e).catch(err=>toast(err.message||'Falha ao registar passagem de turno','error')));
   if($('nursingHandoverList'))$('nursingHandoverList').addEventListener('click',e=>{const b=e.target.closest('[data-nursing-ack]');if(b){b.disabled=true;acknowledgeNursingHandover(b.dataset.nursingAck).catch(err=>{b.disabled=false;toast(err.message||'Falha ao confirmar passagem de turno','error')})}});
