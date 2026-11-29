@@ -1152,6 +1152,20 @@ async function loadReceptionDocuments(){
   const refresh=$('financeRefresh');
   if(refresh&&!refresh.dataset.financeBound){refresh.dataset.financeBound='1';refresh.addEventListener('click',loadFinanceWorkspace);}
   const lines=$('financeInvoiceLines');
+  // Populate the first, server-rendered invoice row as well as dynamically added rows.
+  // Previously only addFinanceInvoiceLine() received the catalogue options, leaving
+  // the initial service selector empty even when the institution had active services.
+  if(lines){
+   const services=financeWorkspace?.services||[];
+   const serviceOptions='<option value="">Artigo/serviço manual</option>'+services.map(s=>'<option value="'+esc(s.id)+'" data-price="'+esc(s.price||0)+'" data-name="'+esc(s.name)+'" data-tax-type="'+esc(s.tax_type||'')+'" data-tax-code="'+esc(s.tax_code||'')+'" data-tax-rate="'+esc(s.tax_percentage??'')+'" data-tax-exemption="'+esc(s.tax_exemption_code||'')+'" data-tax-reason="'+esc(s.tax_exemption_reason||'')+'" data-tax-legal="'+esc(s.tax_legal_reference||'')+'" data-tax-status="'+esc(s.tax_classification_status||'pending')+'">'+esc(s.name)+' · '+moneyAOA(s.price)+'</option>').join('');
+   lines.querySelectorAll('.financeLineService').forEach(select=>{
+    if(select.dataset.financeCatalogOptions==='1')return;
+    const selected=select.value;
+    select.innerHTML=serviceOptions;
+    if(selected&&services.some(service=>String(service.id)===selected))select.value=selected;
+    select.dataset.financeCatalogOptions='1';
+   });
+  }
   if(lines&&!lines.dataset.financeBound){
    lines.dataset.financeBound='1';
    const recalculate=e=>{
