@@ -1644,7 +1644,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
  async function savePharmacySupplier(e){e.preventDefault();const payload={organization_id:org(),supplier_code:$('phSupplierCode').value.trim(),legal_name:$('phSupplierName').value.trim(),tax_id:$('phSupplierTax').value.trim()||null,phone:$('phSupplierPhone').value.trim()||null,email:$('phSupplierEmail').value.trim()||null,contact_name:$('phSupplierContact').value.trim()||null,created_by:currentUser.id};await publicCall('api_pharmacy_create_supplier',{p_organization_id:org(),p_payload:payload});$('pharmacySupplierForm').reset();toast('Fornecedor registado.');await loadPharmacyWorkspace()}
  async function savePharmacyLocation(e){e.preventDefault();const payload={organization_id:org(),facility_id:$('phLocationFacility').value,department_id:$('phLocationDepartment').value,location_code:$('phLocationCode').value.trim(),location_name:$('phLocationName').value.trim(),location_type:$('phLocationType').value,created_by:currentUser.id};await publicCall('api_pharmacy_create_location',{p_organization_id:org(),p_payload:payload});$('pharmacyLocationForm').reset();toast('Local de armazenamento criado.');await loadPharmacyWorkspace()}
 
- let nursingAdmissions=[], nursingAssessments=[], nursingHandovers=[];
+ let nursingAdmissions=[], nursingAssessments=[], nursingHandovers=[], nursingRecipients=[];
  function renderNursingWorkspace(){
   return pageHead('Enfermagem','Registo de sinais vitais, avaliação assistencial e continuidade segura dos cuidados.')+
    '<div class="notice warn">Registe apenas observações efectivamente medidas por profissional habilitado. Os valores ficam associados ao internamento, ao profissional autenticado e à data/hora do registo.</div>'+
@@ -1663,7 +1663,16 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    '</div><div class="field"><label>Observações clínicas</label><textarea id="nursingNotes" rows="3" maxlength="2000" placeholder="Descreva apenas observações objectivas e relevantes."></textarea></div>'+
    '<button class="btn btn-primary" type="submit">Guardar avaliação de enfermagem</button></form></section>'+
    '<section class="panel"><h2>Registos recentes de enfermagem</h2><div id="nursingAssessmentList" class="table-wrap"><div class="empty">A carregar registos…</div></div></section>'+
-   '<section class="panel"><h2>Passagem de turno</h2><p class="small muted">A estrutura segura de passagem de turno está preparada. A selecção de profissionais receptores e a confirmação bilateral serão ligadas na próxima etapa, sem permitir auto-confirmação.</p><div id="nursingHandoverList" class="table-wrap"><div class="empty">A carregar histórico…</div></div></section>';
+   '<section class="panel"><div class="panel-head"><div><h2>Nova passagem de turno</h2><p class="small muted">A entrega é registada pelo profissional actual e confirmada pelo enfermeiro que recebe os cuidados.</p></div></div>'+
+   '<form id="nursingHandoverForm"><div class="form-grid">'+
+   '<div class="field"><label>Internamento activo *</label><select id="nursingHandoverAdmission" required><option value="">Seleccione o internamento</option></select></div>'+
+   '<div class="field"><label>Turno *</label><select id="nursingHandoverShift" required><option value="day">Dia</option><option value="evening">Tarde</option><option value="night">Noite</option></select></div>'+
+   '<div class="field wide"><label>Enfermeiro receptor *</label><select id="nursingHandoverRecipient" required disabled><option value="">Seleccione primeiro o internamento</option></select></div>'+
+   '<div class="field wide"><label>Resumo clínico da passagem *</label><textarea id="nursingHandoverSummary" rows="4" minlength="5" maxlength="5000" required placeholder="Estado actual, cuidados realizados e informação essencial para continuidade assistencial."></textarea></div>'+
+   '<div class="field wide"><label>Tarefas pendentes</label><textarea id="nursingHandoverTasks" rows="2" maxlength="5000" placeholder="Exames pendentes, medicação a administrar, vigilância e outras tarefas."></textarea></div>'+
+   '<div class="field wide"><label>Sinais de atenção / riscos (um por linha)</label><textarea id="nursingHandoverRisks" rows="2" maxlength="1200" placeholder="Risco de queda&#10;Alergia confirmada"></textarea></div>'+
+   '</div><button class="btn btn-primary" id="nursingHandoverSubmit" type="submit">Registar passagem de turno</button></form></section>'+
+   '<section class="panel"><h2>Histórico de passagens de turno</h2><div id="nursingHandoverList" class="table-wrap"><div class="empty">A carregar histórico…</div></div></section>';
  }
  async function loadNursingWorkspace(){
   const host=$('nursingAssessmentList');if(!host)return;
@@ -1672,16 +1681,47 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const [admissions,assessments,handovers]=await Promise.all([
    supabase.schema('hospital').from('inpatient_admissions').select('id,admission_number,patient_id,admitted_at').eq('organization_id',oid).eq('status','admitted').order('admitted_at',{ascending:false}).limit(100),
    supabase.schema('hospital').from('nursing_assessments').select('id,admission_id,patient_id,systolic_bp,diastolic_bp,heart_rate,respiratory_rate,temperature_c,spo2_pct,pain_score,consciousness_level,notes,measured_at,recorded_by').eq('organization_id',oid).order('measured_at',{ascending:false}).limit(50),
-   supabase.schema('hospital').from('nursing_handovers').select('id,admission_id,shift_code,clinical_summary,pending_tasks,risk_flags,handed_over_at,acknowledged_at').eq('organization_id',oid).order('handed_over_at',{ascending:false}).limit(30)
+   supabase.schema('hospital').from('nursing_handovers').select('id,admission_id,shift_code,clinical_summary,pending_tasks,risk_flags,handed_over_at,acknowledged_at,outgoing_nurse_user_id,incoming_nurse_user_id').eq('organization_id',oid).order('handed_over_at',{ascending:false}).limit(30)
   ]);
   if(admissions.error)throw admissions.error;if(assessments.error)throw assessments.error;if(handovers.error)throw handovers.error;
   nursingAdmissions=admissions.data||[];nursingAssessments=assessments.data||[];nursingHandovers=handovers.data||[];
-  const select=$('nursingAdmission');
-  if(select)select.innerHTML='<option value="">Seleccione o internamento</option>'+nursingAdmissions.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.admission_number)+' · Paciente '+esc(a.patient_id.slice(0,8))+'</option>').join('');
+  const admissionOptions='<option value="">Seleccione o internamento</option>'+nursingAdmissions.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.admission_number)+' · Paciente '+esc(a.patient_id.slice(0,8))+'</option>').join('');
+  const select=$('nursingAdmission');if(select)select.innerHTML=admissionOptions;
+  const handoverAdmission=$('nursingHandoverAdmission');if(handoverAdmission){const previous=handoverAdmission.value;handoverAdmission.innerHTML=admissionOptions;if(nursingAdmissions.some(a=>a.id===previous))handoverAdmission.value=previous;await loadNursingHandoverRecipients();}
   $('nursingStats').innerHTML=stat('Internados activos',String(nursingAdmissions.length),'Admissões em curso')+stat('Avaliações registadas',String(nursingAssessments.length),'Últimos 50 registos')+stat('Passagens de turno',String(nursingHandovers.length),'Últimos 30 registos');
   const val=(x)=>x===null||x===undefined?'—':esc(x);
   $('nursingAssessmentList').innerHTML=nursingAssessments.length?'<table><thead><tr><th>Data/hora</th><th>Internamento</th><th>PA</th><th>FC</th><th>FR</th><th>Temp.</th><th>SpO₂</th><th>Dor</th><th>Observações</th></tr></thead><tbody>'+nursingAssessments.map(a=>'<tr><td>'+esc(new Date(a.measured_at).toLocaleString('pt-AO'))+'</td><td>'+esc((nursingAdmissions.find(x=>x.id===a.admission_id)||{}).admission_number||a.admission_id.slice(0,8))+'</td><td>'+val(a.systolic_bp)+'/'+val(a.diastolic_bp)+'</td><td>'+val(a.heart_rate)+'</td><td>'+val(a.respiratory_rate)+'</td><td>'+val(a.temperature_c)+'</td><td>'+val(a.spo2_pct)+'</td><td>'+val(a.pain_score)+'</td><td>'+val(a.notes)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Ainda não existem avaliações de enfermagem registadas.</div>';
-  $('nursingHandoverList').innerHTML=nursingHandovers.length?'<table><thead><tr><th>Data/hora</th><th>Internamento</th><th>Turno</th><th>Resumo clínico</th><th>Pendências</th><th>Confirmação</th></tr></thead><tbody>'+nursingHandovers.map(a=>'<tr><td>'+esc(new Date(a.handed_over_at).toLocaleString('pt-AO'))+'</td><td>'+esc(a.admission_id.slice(0,8))+'</td><td>'+esc(({day:'Dia',evening:'Tarde',night:'Noite'})[a.shift_code]||a.shift_code)+'</td><td>'+esc(a.clinical_summary)+'</td><td>'+val(a.pending_tasks)+'</td><td>'+ (a.acknowledged_at?'Confirmada':'Pendente')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Ainda não existem passagens de turno.</div>';
+  $('nursingHandoverList').innerHTML=nursingHandovers.length?'<table><thead><tr><th>Data/hora</th><th>Internamento</th><th>Turno</th><th>Resumo clínico</th><th>Pendências</th><th>Confirmação</th><th>Acção</th></tr></thead><tbody>'+nursingHandovers.map(a=>'<tr><td>'+esc(new Date(a.handed_over_at).toLocaleString('pt-AO'))+'</td><td>'+esc((nursingAdmissions.find(x=>x.id===a.admission_id)||{}).admission_number||a.admission_id.slice(0,8))+'</td><td>'+esc(({day:'Dia',evening:'Tarde',night:'Noite'})[a.shift_code]||a.shift_code)+'</td><td>'+esc(a.clinical_summary)+'</td><td>'+val(a.pending_tasks)+'</td><td>'+(a.acknowledged_at?'Confirmada':'Pendente')+'</td><td>'+(a.acknowledged_at?'—':(a.incoming_nurse_user_id===currentUser.id?'<button type="button" class="btn btn-outline small" data-nursing-ack="'+esc(a.id)+'">Confirmar recepção</button>':'A aguardar receptor'))+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">Ainda não existem passagens de turno.</div>';
+ }
+ async function loadNursingHandoverRecipients(){
+  const admissionId=$('nursingHandoverAdmission')?.value,select=$('nursingHandoverRecipient');
+  if(!select)return;
+  nursingRecipients=[];select.disabled=true;select.innerHTML='<option value="">A carregar profissionais elegíveis…</option>';
+  if(!admissionId){select.innerHTML='<option value="">Seleccione primeiro o internamento</option>';return;}
+  const rows=await publicCall('api_list_nursing_handover_recipients',{p_organization_id:org(),p_admission_id:admissionId});
+  nursingRecipients=Array.isArray(rows)?rows:[];
+  const eligible=nursingRecipients.filter(x=>x.user_id!==currentUser.id);
+  select.innerHTML='<option value="">Seleccione o enfermeiro receptor</option>'+eligible.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.full_name)+(x.specialty?' · '+esc(x.specialty):'')+'</option>').join('');
+  select.disabled=eligible.length===0;
+  if(!eligible.length)select.innerHTML='<option value="">Não existem outros profissionais elegíveis neste internamento</option>';
+ }
+ async function saveNursingHandover(e){
+  e.preventDefault();
+  const admissionId=$('nursingHandoverAdmission').value,recipient=$('nursingHandoverRecipient').value,summary=$('nursingHandoverSummary').value.trim();
+  if(!admissionId||!recipient)throw new Error('Seleccione o internamento e um enfermeiro receptor diferente do emissor.');
+  if(summary.length<5)throw new Error('O resumo clínico deve conter pelo menos cinco caracteres.');
+  const risks=$('nursingHandoverRisks').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(risks.length>20||risks.some(x=>x.length>120))throw new Error('Indique até 20 riscos, cada um com no máximo 120 caracteres.');
+  const btn=$('nursingHandoverSubmit');if(btn)btn.disabled=true;
+  try{
+   await publicCall('api_create_nursing_handover',{p_organization_id:org(),p_admission_id:admissionId,p_shift_code:$('nursingHandoverShift').value,p_incoming_nurse_user_id:recipient,p_clinical_summary:summary,p_pending_tasks:$('nursingHandoverTasks').value.trim()||null,p_risk_flags:risks});
+   $('nursingHandoverForm').reset();toast('Passagem de turno registada. Aguarda confirmação do enfermeiro receptor.');await loadNursingWorkspace();
+  }finally{if(btn)btn.disabled=false;}
+ }
+ async function acknowledgeNursingHandover(id){
+  if(!id)throw new Error('Passagem de turno inválida.');
+  await publicCall('api_acknowledge_nursing_handover',{p_organization_id:org(),p_handover_id:id});
+  toast('Recepção da passagem de turno confirmada.');await loadNursingWorkspace();
  }
  async function saveNursingAssessment(e){
   e.preventDefault();
@@ -1771,6 +1811,9 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   if($('definitionsRefresh'))$('definitionsRefresh').addEventListener('click',()=>loadDefinitionsWorkspace().catch(err=>toast(err.message||'Falha ao actualizar definições','error')));
   if($('nursingRefresh'))$('nursingRefresh').addEventListener('click',()=>loadNursingWorkspace().catch(err=>toast(err.message||'Falha ao actualizar enfermagem','error')));
   if($('nursingAssessmentForm'))$('nursingAssessmentForm').addEventListener('submit',e=>saveNursingAssessment(e).catch(err=>toast(err.message||'Falha ao guardar avaliação','error')));
+  if($('nursingHandoverAdmission'))$('nursingHandoverAdmission').addEventListener('change',()=>loadNursingHandoverRecipients().catch(err=>toast(err.message||'Falha ao carregar enfermeiros receptores','error')));
+  if($('nursingHandoverForm'))$('nursingHandoverForm').addEventListener('submit',e=>saveNursingHandover(e).catch(err=>toast(err.message||'Falha ao registar passagem de turno','error')));
+  if($('nursingHandoverList'))$('nursingHandoverList').addEventListener('click',e=>{const b=e.target.closest('[data-nursing-ack]');if(b){b.disabled=true;acknowledgeNursingHandover(b.dataset.nursingAck).catch(err=>{b.disabled=false;toast(err.message||'Falha ao confirmar passagem de turno','error')})}});
   if($('emergencyFacility'))$('emergencyFacility').addEventListener('change',()=>{renderEmergencyDepartmentOptions();loadEmergencyQueue().catch(err=>toast(err.message||'Falha na fila','error'))});
   if($('emergencyDepartment'))$('emergencyDepartment').addEventListener('change',()=>loadEmergencyQueue().catch(err=>toast(err.message||'Falha na fila','error')));
   if($('emergencyDate'))$('emergencyDate').addEventListener('change',()=>loadEmergencyQueue().catch(err=>toast(err.message||'Falha na fila','error')));
