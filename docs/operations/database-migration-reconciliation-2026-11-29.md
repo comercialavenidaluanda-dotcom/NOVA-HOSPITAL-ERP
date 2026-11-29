@@ -252,3 +252,9 @@
 Os seguintes componentes foram confirmados no Supabase durante a auditoria: circuito de validação de alta, RPC de alta com relatório, contexto de segurança medicamentosa, alertas MAR, dupla verificação e janela de validade de 15 minutos. A existência no banco não substitui a recuperação e o versionamento do SQL original.
 
 **Próxima acção técnica:** recuperar os ficheiros históricos em falta a partir dos commits originais ou backups; até lá, manter o inventário como referência e continuar apenas com novas migrações incrementais.
+
+## Limite da recuperação pelo histórico Git
+
+A consulta ao histórico GitHub filtrado por `supabase/migrations` devolveu 42 commits, todos entre 27 e 29 de Novembro de 2026. Esse histórico não contém evidência suficiente para reconstruir, com segurança, o SQL original de todas as 216 migrações aplicadas desde 6 de Novembro. Os commits recentes podem ajudar a recuperar alterações pontuais, mas não substituem backups ou a fonte original das migrações mais antigas.
+
+Por isso, os 188 registos indicados acima significam **sem correspondência de nome no conjunto actual de 31 ficheiros**, não uma prova de que 188 migrações nunca foram versionadas ou que o esquema esteja incompleto.
