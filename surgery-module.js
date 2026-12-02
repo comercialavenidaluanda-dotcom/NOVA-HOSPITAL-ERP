@@ -1,3 +1,6 @@
+(()=>{
+const A=window.NOVA_ERP_API;if(!A)throw new Error('NOVA ERP bridge indisponível.');
+const $=A.$,esc=A.esc,toast=A.toast,pageHead=A.pageHead,stat=A.stat,org=()=>A.org();
 /* NOVA HOSPITAL ERP · OT-005 · Bloco Operatório
    Incremento isolado e reversível. Usa a sessão Supabase e o âmbito institucional existentes. */
 let surgeryWorkspaceData={theatres:[],admissions:[],professionals:[],cases:[],facilities:[],departments:[]};
@@ -14,12 +17,12 @@ function renderSurgeryWorkspace(){
 
 async function loadSurgeryWorkspace(){
  const results=await Promise.all([
-  supabase.schema('hospital').from('operating_theatres').select('id,facility_id,department_id,theatre_code,name,status').eq('organization_id',org()).order('theatre_code'),
-  supabase.schema('hospital').from('inpatient_admissions').select('id,admission_number,patient_id,facility_id,department_id,status').eq('organization_id',org()).eq('status','admitted').order('admitted_at',{ascending:false}).limit(300),
-  supabase.schema('hospital').from('professionals').select('id,full_name,professional_type,status,facility_id,department_id').eq('organization_id',org()).eq('status','active').in('professional_type',['physician','nurse']).order('full_name').limit(300),
-  supabase.schema('hospital').from('surgical_cases').select('*').eq('organization_id',org()).order('created_at',{ascending:false}).limit(200),
-  supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name'),
-  supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name')
+  A.supabase.schema('hospital').from('operating_theatres').select('id,facility_id,department_id,theatre_code,name,status').eq('organization_id',org()).order('theatre_code'),
+  A.supabase.schema('hospital').from('inpatient_admissions').select('id,admission_number,patient_id,facility_id,department_id,status').eq('organization_id',org()).eq('status','admitted').order('admitted_at',{ascending:false}).limit(300),
+  A.supabase.schema('hospital').from('professionals').select('id,full_name,professional_type,status,facility_id,department_id').eq('organization_id',org()).eq('status','active').in('professional_type',['physician','nurse']).order('full_name').limit(300),
+  A.supabase.schema('hospital').from('surgical_cases').select('*').eq('organization_id',org()).order('created_at',{ascending:false}).limit(200),
+  A.supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name'),
+  A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name')
  ]);
  for(const r of results)if(r.error)throw r.error;
  surgeryWorkspaceData={theatres:results[0].data||[],admissions:results[1].data||[],professionals:results[2].data||[],cases:results[3].data||[],facilities:results[4].data||[],departments:results[5].data||[]};
@@ -62,9 +65,9 @@ function renderSurgeryCases(){
  }).join('');
 }
 async function createSurgeryTheatre(e){
- e.preventDefault();const payload={organization_id:org(),facility_id:$('surgeryTheatreFacility').value,department_id:$('surgeryTheatreDepartment').value,theatre_code:$('surgeryTheatreCode').value.trim(),name:$('surgeryTheatreName').value.trim(),status:$('surgeryTheatreStatus').value,created_by:currentUser.id};
+ e.preventDefault();const payload={organization_id:org(),facility_id:$('surgeryTheatreFacility').value,department_id:$('surgeryTheatreDepartment').value,theatre_code:$('surgeryTheatreCode').value.trim(),name:$('surgeryTheatreName').value.trim(),status:$('surgeryTheatreStatus').value,created_by:A.currentUser.id};
  if(!payload.facility_id||!payload.department_id)throw new Error('Seleccione a unidade e o departamento.');
- const r=await supabase.schema('hospital').from('operating_theatres').insert(payload);if(r.error)throw r.error;
+ const r=await A.supabase.schema('hospital').from('operating_theatres').insert(payload);if(r.error)throw r.error;
  $('surgeryTheatreForm').reset();toast('Sala operatória registada.');await loadSurgeryWorkspace();
 }
 async function createSurgicalCase(e){
@@ -74,33 +77,30 @@ async function createSurgicalCase(e){
  if(admission.facility_id!==facility)throw new Error('O internamento seleccionado pertence a outra unidade hospitalar.');
  const theatre=surgeryWorkspaceData.theatres.find(x=>x.id===theatreId);
  if(theatre&&(theatre.facility_id!==facility||theatre.department_id!==department))throw new Error('A sala seleccionada não pertence à unidade/departamento indicado.');
- const payload={organization_id:org(),facility_id:facility,department_id:department,patient_id:admission.patient_id,admission_id:admission.id,theatre_id:theatreId||null,case_number:'SO-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+Math.random().toString(36).slice(2,7).toUpperCase(),procedure_name:$('surgeryProcedure').value.trim(),clinical_indication:$('surgeryIndication').value.trim(),urgency:$('surgeryUrgency').value,status:'requested',scheduled_at:scheduled?new Date(scheduled).toISOString():null,estimated_duration_minutes:$('surgeryDuration').value?Number($('surgeryDuration').value):null,surgeon_professional_id:$('surgerySurgeon').value||null,anesthetist_professional_id:$('surgeryAnesthetist').value||null,anesthesia_type:$('surgeryAnesthesia').value,created_by:currentUser.id};
- const r=await supabase.schema('hospital').from('surgical_cases').insert(payload);if(r.error)throw r.error;
+ const payload={organization_id:org(),facility_id:facility,department_id:department,patient_id:admission.patient_id,admission_id:admission.id,theatre_id:theatreId||null,case_number:'SO-'+new Date().toISOString().slice(0,10).replaceAll('-','')+'-'+Math.random().toString(36).slice(2,7).toUpperCase(),procedure_name:$('surgeryProcedure').value.trim(),clinical_indication:$('surgeryIndication').value.trim(),urgency:$('surgeryUrgency').value,status:'requested',scheduled_at:scheduled?new Date(scheduled).toISOString():null,estimated_duration_minutes:$('surgeryDuration').value?Number($('surgeryDuration').value):null,surgeon_professional_id:$('surgerySurgeon').value||null,anesthetist_professional_id:$('surgeryAnesthetist').value||null,anesthesia_type:$('surgeryAnesthesia').value,created_by:A.currentUser.id};
+ const r=await A.supabase.schema('hospital').from('surgical_cases').insert(payload);if(r.error)throw r.error;
  $('surgeryCaseForm').reset();toast('Processo cirúrgico criado com registo de auditoria.');await loadSurgeryWorkspace();
 }
 async function transitionSurgeryCase(id,next){
  const row=surgeryWorkspaceData.cases.find(x=>x.id===id);if(!row)throw new Error('Processo cirúrgico não encontrado.');
  if(next==='scheduled'&&(!row.theatre_id||!row.scheduled_at))throw new Error('Para agendar, indique sala e data/hora. Edite os dados antes de agendar.');
- const r=await supabase.schema('hospital').from('surgical_cases').update({status:next}).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
+ const r=await A.supabase.schema('hospital').from('surgical_cases').update({status:next}).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
  toast('Estado actualizado: '+surgeryStatusLabel(next)+'.');await loadSurgeryWorkspace();
 }
 async function cancelSurgicalCase(id){
  const reason=prompt('Indique o motivo do cancelamento:');if(!reason||reason.trim().length<5)throw new Error('O motivo do cancelamento é obrigatório (mínimo 5 caracteres).');
- const r=await supabase.schema('hospital').from('surgical_cases').update({status:'cancelled',cancellation_reason:reason.trim()}).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
+ const r=await A.supabase.schema('hospital').from('surgical_cases').update({status:'cancelled',cancellation_reason:reason.trim()}).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
  toast('Processo cirúrgico cancelado e auditado.');await loadSurgeryWorkspace();
 }
 async function saveSurgeryChecklist(id){
  const row=document.querySelector('[data-surgery-row="'+id+'"]');if(!row)throw new Error('Processo cirúrgico não encontrado.');
  const payload={};row.querySelectorAll('[data-surgery-check]').forEach(x=>payload[x.dataset.surgeryCheck]=x.checked);row.querySelectorAll('[data-surgery-note]').forEach(x=>payload[x.dataset.surgeryNote]=x.value.trim()||null);const theatre=row.querySelector('[data-surgery-theatre]'),scheduled=row.querySelector('[data-surgery-scheduled]');if(theatre)payload.theatre_id=theatre.value||null;if(scheduled)payload.scheduled_at=scheduled.value?new Date(scheduled.value).toISOString():null;
- const r=await supabase.schema('hospital').from('surgical_cases').update(payload).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
+ const r=await A.supabase.schema('hospital').from('surgical_cases').update(payload).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
  toast('Checklist e notas guardados.');await loadSurgeryWorkspace();
 }
 
-const novaOriginalRenderModuleWorkspace=renderModuleWorkspace;
-renderModuleWorkspace=function(){return currentModuleCode==='surgery'?renderSurgeryWorkspace():novaOriginalRenderModuleWorkspace();};
-const novaOriginalBindPage=bindPage;
-bindPage=function(){
- novaOriginalBindPage();
+
+function bindSurgeryPage(){
  if($('surgeryRefresh'))$('surgeryRefresh').addEventListener('click',()=>loadSurgeryWorkspace().catch(err=>toast(err.message||'Falha ao actualizar bloco operatório','error')));
  if($('surgeryTheatreForm'))$('surgeryTheatreForm').addEventListener('submit',e=>createSurgeryTheatre(e).catch(err=>toast(err.message||'Falha ao registar sala','error')));
  if($('surgeryCaseForm'))$('surgeryCaseForm').addEventListener('submit',e=>createSurgicalCase(e).catch(err=>toast(err.message||'Falha ao criar processo cirúrgico','error')));
@@ -112,9 +112,6 @@ bindPage=function(){
   else if(c){c.disabled=true;cancelSurgicalCase(c.dataset.surgeryCancel).catch(err=>{c.disabled=false;toast(err.message||'Falha no cancelamento','error')});}
   else if(b){b.disabled=true;saveSurgeryChecklist(b.dataset.surgerySave).catch(err=>{b.disabled=false;toast(err.message||'Falha ao guardar checklist','error')});}
  });
-};
-const novaOriginalNavigate=navigate;
-navigate=function(page){
- novaOriginalNavigate(page);
- if(page==='moduleWorkspace'&&currentModuleCode==='surgery')loadSurgeryWorkspace().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));
-};
+}
+window.NOVA_SurgeryModule={render:renderSurgeryWorkspace,load:loadSurgeryWorkspace,bind:bindSurgeryPage};
+})();
