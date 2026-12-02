@@ -258,3 +258,48 @@ Os seguintes componentes foram confirmados no Supabase durante a auditoria: circ
 A consulta ao histórico GitHub filtrado por `supabase/migrations` devolveu 42 commits, todos entre 27 e 29 de Novembro de 2026. Esse histórico não contém evidência suficiente para reconstruir, com segurança, o SQL original de todas as 216 migrações aplicadas desde 6 de Novembro. Os commits recentes podem ajudar a recuperar alterações pontuais, mas não substituem backups ou a fonte original das migrações mais antigas.
 
 Por isso, os 188 registos indicados acima significam **sem correspondência de nome no conjunto actual de 31 ficheiros**, não uma prova de que 188 migrações nunca foram versionadas ou que o esquema esteja incompleto.
+
+
+---
+
+## Actualização de auditoria — 2026-12-02
+
+Nova leitura do histórico de migrações do projecto Supabase:
+
+- Migrações registadas como aplicadas: **217**.
+- Ficheiros SQL na branch principal `main`: **32**.
+- Ficheiros SQL distintos encontrados ao inspeccionar `main` e 12 branches de desenvolvimento: **41**.
+- Nomes de migração com correspondência exacta entre a base de dados e os ficheiros encontrados: **32**.
+- Registos de migração ainda sem ficheiro SQL original recuperado: **185**.
+
+Foram localizados nove ficheiros adicionais apenas em branches de desenvolvimento, incluindo alterações de facturação, AGT, catálogo de serviços, internamento, passagem de turno, balanço hídrico, transferências e lista de espera de camas. Estes ficheiros não foram aplicados novamente nem copiados para `main`.
+
+### Decisão de segurança
+
+1. Não reaplicar qualquer uma das 217 migrações.
+2. Não criar SQL histórico por engenharia reversa ou suposição.
+3. Preservar os ficheiros encontrados nas branches até revisão de dependências e estado de integração.
+4. Para cada nova alteração, criar uma migração incremental, versionada e reversível, registando-a no GitHub no mesmo ciclo.
+5. Tratar a função `public.api_can_manage_patient_allergies(uuid,uuid)` como excepção de segurança a rever: o código cliente invoca-a directamente e a função valida `auth.uid()`, o vínculo do paciente à organização e a permissão `clinical.write`. Não revogar a execução nem alterar `SECURITY DEFINER` sem primeiro substituir e testar o fluxo autorizado.
+6. Activar a protecção de palavras-passe comprometidas nas definições de Auth do Supabase e repetir o Security Advisor.
+
+### Limites desta actualização
+
+Esta actualização é documental. Não altera o esquema, as políticas RLS, as funções, os dados clínicos, o histórico de migrações ou o deployment de produção.
+
+
+## Resultado da primeira correcção OT-008 — 2026-12-02
+
+Foi aplicada a migração incremental `20261202063337_ot008_optimize_auth_uid_rls_initplan_v1` ao Supabase e guardado o ficheiro SQL correspondente nesta branch de auditoria.
+
+- Dez políticas RLS foram actualizadas para avaliar `auth.uid()` por subconsulta escalar, preservando os predicados de organização, unidade, departamento, paciente e permissões.
+- O Supabase Performance Advisor deixou de apresentar o aviso **Auth RLS Initialization Plan** para estas políticas.
+- Permanecem os avisos de índice duplicado e políticas permissivas sobrepostas; não foram alterados.
+- A contagem de migrações aplicadas passou para **218**.
+- O ficheiro de migração foi versionado na branch `audit/ot008-reconciliation-2026-12-02`; não foi publicado em `main` nem desencadeou deployment de produção.
+
+### Pendências de segurança
+
+- Activar a protecção contra palavras-passe comprometidas nas definições Auth do Supabase.
+- Rever a função `public.api_can_manage_patient_allergies(uuid,uuid)` sem remover o fluxo de autorização actualmente usado pelo frontend.
+- Rever as cinco tabelas sem políticas RLS explícitas e confirmar que permanecem inacessíveis por vias directas não autorizadas.
