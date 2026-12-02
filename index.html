@@ -1581,7 +1581,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    inpatient:['▤','Internamento e camas','Enfermarias, quartos, camas, admissões, transferências e altas.','Backend de internamento implementado; camas reais dependem de cadastro.'],
    emergency:['✚','Urgência','Triagem, episódios clínicos, evolução assistencial e desfecho.','Fluxo inicial operacional; exames e integração de internamento em expansão.'],
    surgery:['⚕','Cirurgia / Bloco Operatório','Programação cirúrgica, salas, equipas, checklist de segurança e recobro.','Bloco operatório com registo e acompanhamento cirúrgico disponíveis.'],
-   maternity:['♧','Maternidade','Admissão obstétrica, parto, puerpério e recém-nascido.','Área configurada; interface operacional por integrar.'],
+   maternity:['♧','Maternidade','Pré-natal, admissão obstétrica, trabalho de parto, parto, recém-nascido e puerpério.','Módulo clínico com processos obstétricos, registos e auditoria.'],
    pediatrics:['♡','Pediatria','Atendimento pediátrico, acompanhamento e vacinação.','Área configurada; interface operacional por integrar.'],
    laboratory:['⚗','Laboratório (LIS)','Pedidos, colheitas, processamento, resultados e validação.','Área configurada; LIS por implementar.'],
    imaging:['▧','Imagiologia (RIS/PACS)','Pedidos, agenda, exames, laudos e arquivo de imagens.','Área configurada; RIS/PACS por implementar.'],
@@ -2107,6 +2107,7 @@ async function receivePharmacyStock(e){
  function renderModuleWorkspace(){
   if(currentModuleCode==='pharmacy')return renderPharmacyWorkspace();
   if(currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)return window.NOVA_SurgeryModule.render();
+  if(currentModuleCode==='maternity'&&window.NOVA_MaternityModule)return window.NOVA_MaternityModule.render();
   if(currentModuleCode==='nursing')return renderNursingWorkspace();
   const data={
    nursing:['Enfermagem','Cuidados de enfermagem, avaliação de sinais vitais, planos de cuidados, administração de terapêutica e registos de enfermagem.'],
@@ -2657,12 +2658,13 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
 
 /* Bridge interno para módulos incrementais carregados depois da aplicação principal. */
 const __novaOriginalBindPage=bindPage;
-bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();};
+bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();if(window.NOVA_MaternityModule)window.NOVA_MaternityModule.bind();};
 const __novaOriginalNavigate=navigate;
-navigate=function(page){__novaOriginalNavigate(page);if(page==='moduleWorkspace'&&currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.load().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));};
+navigate=function(page){__novaOriginalNavigate(page);if(page==='moduleWorkspace'&&currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.load().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));if(page==='moduleWorkspace'&&currentModuleCode==='maternity'&&window.NOVA_MaternityModule)window.NOVA_MaternityModule.load().catch(err=>toast(err.message||'Falha ao abrir maternidade','error'));};
 window.NOVA_ERP_API={get supabase(){return supabase;},get currentUser(){return currentUser;},org:()=>org(),$:id=>$(id),esc,toast,pageHead,stat};
 })();
 </script>
 <script src="./surgery-module.js"></script>
+<script src="./maternity-module.js"></script>
 </body>
 </html>
