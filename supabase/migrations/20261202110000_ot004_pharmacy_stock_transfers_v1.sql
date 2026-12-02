@@ -50,11 +50,11 @@ DROP POLICY IF EXISTS stock_transfers_read_scoped ON pharmacy.stock_transfers;
 CREATE POLICY stock_transfers_read_scoped ON pharmacy.stock_transfers
 FOR SELECT TO authenticated
 USING (
-  core.has_org_permission(organization_id,'pharmacy.read')
+  core.has_org_permission(stock_transfers.organization_id,'pharmacy.read')
   AND EXISTS (
     SELECT 1 FROM pharmacy.stock_locations src
     WHERE src.id=source_location_id
-      AND core.has_facility_department_access(organization_id,src.facility_id,src.department_id)
+      AND core.has_facility_department_access(stock_transfers.organization_id,src.facility_id,src.department_id)
   )
 );
 
@@ -62,12 +62,12 @@ DROP POLICY IF EXISTS stock_transfer_items_read_scoped ON pharmacy.stock_transfe
 CREATE POLICY stock_transfer_items_read_scoped ON pharmacy.stock_transfer_items
 FOR SELECT TO authenticated
 USING (
-  core.has_org_permission(organization_id,'pharmacy.read')
+  core.has_org_permission(stock_transfer_items.organization_id,'pharmacy.read')
   AND EXISTS (
     SELECT 1 FROM pharmacy.stock_transfers t
     JOIN pharmacy.stock_locations src ON src.id=t.source_location_id
     WHERE t.id=transfer_id
-      AND core.has_facility_department_access(organization_id,src.facility_id,src.department_id)
+      AND core.has_facility_department_access(stock_transfer_items.organization_id,src.facility_id,src.department_id)
   )
 );
 
