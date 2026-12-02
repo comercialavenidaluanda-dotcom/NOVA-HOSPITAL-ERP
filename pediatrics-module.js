@@ -27,14 +27,21 @@ function relevantDepartments(facilityId,kind){
 }
 function fillSelectors(){
  const patients=childPatients(),popt=opt(patients,'Seleccione o utente',p=>'<option value="'+esc(p.id)+'">'+esc(p.patient_number)+' · '+esc(p.full_name)+' ('+(p.birth_date?Math.floor((ageDays(p.birth_date)||0)/365.25)+' a':'idade não indicada')+')</option>');
- ['pedsPatient','growthPatient','vaccinePatient','neoPatient'].forEach(id=>{if($(id))$(id).innerHTML=popt;});
+ ['pedsPatient','growthPatient','vaccinePatient'].forEach(id=>{if($(id))$(id).innerHTML=popt;});
+ if($('neoPatient'))$('neoPatient').innerHTML=opt([],'Seleccione primeiro o recém-nascido',()=> '');
  const fac=opt(data.facilities,'Seleccione a unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
  ['pedsFacility','growthFacility','vaccineFacility','neoFacility'].forEach(id=>{if($(id))$(id).innerHTML=fac;});
  const staff=opt(data.staff,'Por atribuir',x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+' · '+esc(x.professional_type)+'</option>');
  ['pedsProfessional','vaccineProfessional','neoProfessional'].forEach(id=>{if($(id))$(id).innerHTML=staff;});
  if($('neoNewborn'))$('neoNewborn').innerHTML=opt(data.newborns,'Seleccione o recém-nascido',n=>'<option value="'+esc(n.id)+'">RN '+n.newborn_number+' · '+esc(n.sex||'Sexo não registado')+' · '+esc(n.newborn_status)+'</option>');
+ refreshNeonatalPatientSelector();
  if($('neoAdmission'))$('neoAdmission').innerHTML=opt(data.admissions,'Sem internamento associado',a=>'<option value="'+esc(a.id)+'">'+esc(a.admission_number)+'</option>');
  ['peds','growth','vaccine','neo'].forEach(k=>updateDepartments(k));
+}
+function refreshNeonatalPatientSelector(){
+ const newborn=data.newborns.find(n=>n.id===val('neoNewborn'));
+ const patient=newborn?.newborn_patient_id?data.patients.find(p=>p.id===newborn.newborn_patient_id):null;
+ if($('neoPatient'))$('neoPatient').innerHTML=opt(patient?[patient]:[],newborn?(patient?'Utente associado ao nascimento':'Sem processo de utente ligado ao nascimento'):'Seleccione primeiro o recém-nascido',p=>'<option value="'+esc(p.id)+'">'+esc(p.patient_number)+' · '+esc(p.full_name)+'</option>');
 }
 function updateDepartments(prefix){
  const facility=val(prefix+'Facility'),kind=prefix==='neo'?'neo':'peds',rows=relevantDepartments(facility,kind),id=prefix==='peds'?'pedsDepartment':prefix==='growth'?'growthDepartment':prefix==='vaccine'?'vaccineDepartment':'neoDepartment';
@@ -51,7 +58,7 @@ async function loadPediatrics(){
  A.supabase.schema('hospital').from('pediatric_growth_assessments').select('id,patient_id,measured_at,weight_kg,height_cm').eq('organization_id',org()).order('measured_at',{ascending:false}).limit(100),
  A.supabase.schema('hospital').from('pediatric_vaccination_records').select('id,patient_id,vaccine_name,status,scheduled_for,administered_at').eq('organization_id',org()).order('created_at',{ascending:false}).limit(150),
  A.supabase.schema('hospital').from('neonatal_care_records').select('id,newborn_id,record_type,recorded_at,patient_id').eq('organization_id',org()).order('recorded_at',{ascending:false}).limit(100),
- A.supabase.schema('hospital').from('maternity_newborns').select('id,newborn_number,sex,birth_weight_g,newborn_status,delivery_id').eq('organization_id',org()).order('created_at',{ascending:false}).limit(300)
+ A.supabase.schema('hospital').from('maternity_newborns').select('id,newborn_number,sex,birth_weight_g,newborn_status,delivery_id,newborn_patient_id').eq('organization_id',org()).order('created_at',{ascending:false}).limit(300)
  ]);
  for(const q of [p,f,d,s,a,e,g,v,nc,nb])if(q.error)throw q.error;
  [data.patients,data.facilities,data.departments,data.staff,data.admissions,data.encounters,data.growth,data.vaccines,data.neonatal,data.newborns]=[p,f,d,s,a,e,g,v,nc,nb].map(q=>q.data||[]);
@@ -92,6 +99,7 @@ async function createNeonatal(ev){
 }
 function bindPediatrics(){
  if($('pedsRefresh'))$('pedsRefresh').addEventListener('click',()=>loadPediatrics().catch(e=>toast(e.message||'Falha ao actualizar Pediatria','error')));
+ if($('neoNewborn'))$('neoNewborn').addEventListener('change',refreshNeonatalPatientSelector);
  [['pedsEncounterForm',createEncounter],['pedsGrowthForm',createGrowth],['pedsVaccineForm',createVaccine],['neonatalForm',createNeonatal]].forEach(([id,fn])=>{if($(id))$(id).addEventListener('submit',e=>fn(e).catch(x=>toast(x.message||'Falha ao guardar registo','error')));});
  [['pedsFacility','peds'],['growthFacility','growth'],['vaccineFacility','vaccine'],['neoFacility','neo']].forEach(([id,k])=>{if($(id))$(id).addEventListener('change',()=>updateDepartments(k));});
 }
