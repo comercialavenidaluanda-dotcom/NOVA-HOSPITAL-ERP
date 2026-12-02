@@ -286,3 +286,20 @@ Foram localizados nove ficheiros adicionais apenas em branches de desenvolviment
 ### Limites desta actualização
 
 Esta actualização é documental. Não altera o esquema, as políticas RLS, as funções, os dados clínicos, o histórico de migrações ou o deployment de produção.
+
+
+## Resultado da primeira correcção OT-008 — 2026-12-02
+
+Foi aplicada a migração incremental `20261202063337_ot008_optimize_auth_uid_rls_initplan_v1` ao Supabase e guardado o ficheiro SQL correspondente nesta branch de auditoria.
+
+- Dez políticas RLS foram actualizadas para avaliar `auth.uid()` por subconsulta escalar, preservando os predicados de organização, unidade, departamento, paciente e permissões.
+- O Supabase Performance Advisor deixou de apresentar o aviso **Auth RLS Initialization Plan** para estas políticas.
+- Permanecem os avisos de índice duplicado e políticas permissivas sobrepostas; não foram alterados.
+- A contagem de migrações aplicadas passou para **218**.
+- O ficheiro de migração foi versionado na branch `audit/ot008-reconciliation-2026-12-02`; não foi publicado em `main` nem desencadeou deployment de produção.
+
+### Pendências de segurança
+
+- Activar a protecção contra palavras-passe comprometidas nas definições Auth do Supabase.
+- Rever a função `public.api_can_manage_patient_allergies(uuid,uuid)` sem remover o fluxo de autorização actualmente usado pelo frontend.
+- Rever as cinco tabelas sem políticas RLS explícitas e confirmar que permanecem inacessíveis por vias directas não autorizadas.
