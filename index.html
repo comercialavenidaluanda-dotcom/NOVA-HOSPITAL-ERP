@@ -2107,6 +2107,7 @@ async function receivePharmacyStock(e){
  function renderModuleWorkspace(){
   if(currentModuleCode==='pharmacy')return renderPharmacyWorkspace();
   if(currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)return window.NOVA_SurgeryModule.render();
+  if(currentModuleCode==='pediatrics'&&window.NOVA_PediatricsModule)return window.NOVA_PediatricsModule.render();
   if(currentModuleCode==='maternity'&&window.NOVA_MaternityModule)return window.NOVA_MaternityModule.render();
   if(currentModuleCode==='nursing')return renderNursingWorkspace();
   const data={
@@ -2658,13 +2659,14 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
 
 /* Bridge interno para módulos incrementais carregados depois da aplicação principal. */
 const __novaOriginalBindPage=bindPage;
-bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();if(window.NOVA_MaternityModule)window.NOVA_MaternityModule.bind();};
+bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();if(window.NOVA_MaternityModule)window.NOVA_MaternityModule.bind();if(window.NOVA_PediatricsModule)window.NOVA_PediatricsModule.bind();};
 const __novaOriginalNavigate=navigate;
-navigate=function(page){__novaOriginalNavigate(page);if(page==='moduleWorkspace'&&currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.load().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));if(page==='moduleWorkspace'&&currentModuleCode==='maternity'&&window.NOVA_MaternityModule)window.NOVA_MaternityModule.load().catch(err=>toast(err.message||'Falha ao abrir maternidade','error'));};
+navigate=function(page){__novaOriginalNavigate(page);if(page==='moduleWorkspace'&&currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.load().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));if(page==='moduleWorkspace'&&currentModuleCode==='maternity'&&window.NOVA_MaternityModule)window.NOVA_MaternityModule.load().catch(err=>toast(err.message||'Falha ao abrir maternidade','error'));if(page==='moduleWorkspace'&&currentModuleCode==='pediatrics'&&window.NOVA_PediatricsModule)window.NOVA_PediatricsModule.load().catch(err=>toast(err.message||'Falha ao abrir Pediatria e Neonatologia','error'));};
 window.NOVA_ERP_API={get supabase(){return supabase;},get currentUser(){return currentUser;},org:()=>org(),$:id=>$(id),esc,toast,pageHead,stat};
 })();
 </script>
 <script src="./surgery-module.js"></script>
 <script src="./maternity-module.js"></script>
+<script src="./pediatrics-module.js"></script>
 </body>
 </html>
