@@ -6,8 +6,8 @@ const val=id=>$(id)?.value??'';
 const num=id=>val(id)===''?null:Number(val(id));
 const opt=(rows,placeholder,render)=>'<option value="">'+placeholder+'</option>'+rows.map(render).join('');
 const dateOnly=d=>d?new Date(d).toLocaleDateString('pt-PT'):'—';
-const ageDays=d=>d?Math.max(0,Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/86400000)):null;
-function childPatients(){return data.patients.filter(p=>{const n=ageDays(p.birth_date);return n===null||n<6575;});}
+const ageDays=d=>{if(!d)return null;const days=Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/86400000);return Number.isFinite(days)&&days>=0?days:null;};
+function childPatients(){return data.patients.filter(p=>{const n=ageDays(p.birth_date);return n!==null&&n<6575;});}
 function renderPediatrics(){
  return pageHead('Pediatria e Neonatologia','Consulta pediátrica, crescimento, vacinação e cuidados ao recém-nascido.')+
  '<div class="notice">Módulo de apoio ao registo clínico. Curvas, percentis, calendário vacinal, diagnósticos e decisões terapêuticas devem ser validados por profissionais habilitados e pelas normas nacionais em vigor. O sistema não inventa calendários nem interpreta automaticamente os parâmetros clínicos.</div>'+
