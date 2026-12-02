@@ -214,7 +214,7 @@
 
 ## OT-008 — Segurança, desempenho, testes integrados e homologação
 
-**Estado:** PLANEADA.  
+**Estado:** EM EXECUÇÃO.  
 **Prioridade:** Crítica.
 
 ### Âmbito
@@ -231,6 +231,8 @@
 - Homologação interna e homologação AGT identificadas como estados distintos.
 
 ## Registo de execução
+| 2026-12-02 | OT-008 | Primeira fase: trilho central de auditoria tornado append-only; UPDATE/DELETE bloqueados por trigger e privilégios de mutação retirados ao service_role, mantendo INSERT e leitura autorizada | migration `20261202074937_ot008_audit_events_append_only_v1`; Supabase aplicada e verificação de trigger/permissões aprovada; commit `b3c8f7d5f0d8a591b428e82f7b71c770177e09ab` |
+
 | 2026-11-13 | OT-005 | Fase 1 de Enfermagem: avaliações de sinais vitais, histórico, permissões e base segura para passagem de turno; interface integrada ao workspace hospitalar | migration `ot005_nursing_assessments_and_shift_handover`, RPC autenticada e commit `60df63cbfef72443eec6f1f25cc89801fecd074e`; validação com conta clínica activa pendente |
 
 | 2026-11-12 | OT-004 | Fundação da farmácia e aprovisionamento: catálogo, fornecedores, locais, lotes, prescrições, dispensas, movimentos e encomendas; APIs e interface inicial | migrations OT004 de estrutura, integridade, recepção/dispensa transaccional, API segura, encomendas e ajustes RLS/índices; testes autenticados revertidos aprovados |
