@@ -2123,18 +2123,29 @@ async function receivePharmacyStock(e){
   const latest=nursingAssessments.filter(x=>x.admission_id===admissionId).sort((a,b)=>new Date(b.measured_at)-new Date(a.measured_at))[0];
   const tasks=nursingCareTaskItems.filter(x=>x.admission_id===admissionId&&!['achieved','cancelled'].includes(x.status));
   const previous=nursingHandovers.find(x=>x.admission_id===admissionId);
+  const marResult=await supabase.schema('hospital').from('nursing_medication_administrations').select('id,prescription_item_id,status,dose_administered,route,scheduled_for,administered_at,reason,notes,double_verification_id').eq('organization_id',org()).eq('admission_id',admissionId).order('administered_at',{ascending:false}).limit(100);
+  if(marResult.error)throw marResult.error;
+  const marLogs=marResult.data||[],marItemIds=[...new Set(marLogs.map(x=>x.prescription_item_id).filter(Boolean))];
+  let marItems=[],marMeds=[];
+  if(marItemIds.length){
+   const itemsResult=await supabase.schema('pharmacy').from('prescription_items').select('id,medication_id,dose,route').eq('organization_id',org()).in('id',marItemIds);
+   if(itemsResult.error)throw itemsResult.error;marItems=itemsResult.data||[];
+   const medIds=[...new Set(marItems.map(x=>x.medication_id).filter(Boolean))];
+   if(medIds.length){const medsResult=await supabase.schema('pharmacy').from('medications').select('id,generic_name,strength').eq('organization_id',org()).in('id',medIds);if(medsResult.error)throw medsResult.error;marMeds=medsResult.data||[];}
+  }
+  const marLines=marLogs.map(x=>{const item=marItems.find(y=>y.id===x.prescription_item_id)||{},med=marMeds.find(y=>y.id===item.medication_id)||{};const result=({administered:'Administrado',omitted:'Não administrado',refused:'Recusado pelo paciente',held:'Suspenso/retido',unavailable:'Indisponível'})[x.status]||x.status;return (med.generic_name||'Medicamento')+' '+(med.strength||'')+' — '+result+'; dose: '+(x.dose_administered||item.dose||'não indicada')+'; via: '+(x.route||item.route||'não indicada')+'; previsto: '+(x.scheduled_for?new Date(x.scheduled_for).toLocaleString('pt-AO'):'não indicado')+'; registado: '+new Date(x.administered_at).toLocaleString('pt-AO')+(x.reason?'; motivo: '+x.reason:'')+(x.double_verification_id?'; dupla verificação registada':'');});
   const vitalLines=latest?[
    'Última avaliação ('+new Date(latest.measured_at).toLocaleString('pt-AO')+'): PA '+(latest.systolic_bp??'—')+'/'+(latest.diastolic_bp??'—')+' mmHg; FC '+(latest.heart_rate??'—')+' bpm; FR '+(latest.respiratory_rate??'—')+' rpm; temperatura '+(latest.temperature_c??'—')+' °C; SpO₂ '+(latest.spo2_pct??'—')+'%; dor '+(latest.pain_score??'—')+'/10; consciência '+(latest.consciousness_level??'não registada')+'.',
    latest.notes?'Observações registadas: '+latest.notes:null
   ].filter(Boolean):['Não existem avaliações de sinais vitais registadas para este internamento no conjunto consultado.'];
   const taskLines=tasks.map(x=>'• '+x.diagnosis_label+' — '+(x.priority||'prioridade não definida')+' — '+(x.status||'estado não definido')+(x.target_at?' — prazo '+new Date(x.target_at).toLocaleString('pt-AO'):' — sem prazo definido'));
   const previousLines=previous?['Passagem anterior: '+previous.clinical_summary,previous.pending_tasks?'Pendências anteriores: '+previous.pending_tasks:null].filter(Boolean):['Não foi encontrada passagem anterior nos últimos 30 registos carregados.'];
-  const pendingText=['CONTEXTO DE CONTINUIDADE — '+patient,...taskLines.length?['Cuidados por concluir:',...taskLines]:['Sem tarefas abertas nos planos activos carregados.'],...previousLines].join('\n');
+  const pendingText=['CONTEXTO DE CONTINUIDADE — '+patient,...taskLines.length?['Cuidados por concluir:',...taskLines]:['Sem tarefas abertas nos planos activos carregados.'],...marLines.length?['Registos de medicação (MAR):',...marLines]:['Sem administrações/excepções de medicação registadas no MAR consultado.'],...previousLines].join('\n');
   const risks=tasks.filter(x=>['urgent','high'].includes(x.priority)).map(x=>'Cuidado prioritário por acompanhar: '+x.diagnosis_label);
   const taskField=$('nursingHandoverTasks'),riskField=$('nursingHandoverRisks');
   if(taskField){const current=taskField.value.trim();taskField.value=current?current+'\n\n'+pendingText:pendingText;}
   if(riskField&&risks.length){const current=riskField.value.trim();riskField.value=[current,...risks].filter(Boolean).join('\n');}
-  if(host)host.innerHTML='<strong>'+esc(patient)+'</strong><p>'+vitalLines.map(x=>esc(x)).join('<br>')+'</p><p><strong>Cuidados abertos:</strong> '+tasks.length+'</p><p><strong>Passagem anterior:</strong> '+(previous?'registada em '+esc(new Date(previous.handed_over_at).toLocaleString('pt-AO')):'não encontrada')+'</p><p class="muted">O contexto foi acrescentado ao campo de tarefas pendentes. Revise-o, confirme os dados e escreva manualmente o resumo clínico antes de submeter.</p>';
+  if(host)host.innerHTML='<strong>'+esc(patient)+'</strong><p>'+vitalLines.map(x=>esc(x)).join('<br>')+'</p><p><strong>Cuidados abertos:</strong> '+tasks.length+'</p><p><strong>Registos MAR consultados:</strong> '+marLines.length+'</p><p><strong>Passagem anterior:</strong> '+(previous?'registada em '+esc(new Date(previous.handed_over_at).toLocaleString('pt-AO')):'não encontrada')+'</p><p class="muted">Os registos MAR foram acrescentados às tarefas pendentes. A ausência de registo não prova que uma dose esteja em falta; confirme a prescrição e o horário clínico. Revise o contexto e escreva manualmente o resumo antes de submeter.</p>';
  }
  async function loadNursingHandoverRecipients(){
   const admissionId=$('nursingHandoverAdmission')?.value,select=$('nursingHandoverRecipient');
