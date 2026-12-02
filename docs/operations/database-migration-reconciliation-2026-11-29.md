@@ -316,3 +316,26 @@ Foi aplicada a migração incremental `20261202063554_ot008_remove_duplicate_pat
 - O Performance Advisor deixou de apresentar o aviso **Duplicate Index**.
 
 Permanece o aviso **Multiple Permissive Policies** em 12 ocorrências. Estas políticas exigem análise semântica individual antes de qualquer consolidação, porque podem representar caminhos de autorização distintos.
+
+
+## Estado consolidado após OT-008 — 2026-12-02
+
+- Migrações aplicadas no Supabase: **219**.
+- Ficheiros SQL na branch `main`: **34**.
+- Ficheiros SQL distintos identificados entre `main` e branches inspeccionadas: **42**.
+- Correspondências de nome com migrações aplicadas: **34**.
+- Migrações históricas sem ficheiro SQL original recuperado: **185**.
+
+### Revisão das tabelas com RLS sem políticas
+
+As cinco tabelas assinaladas pelo Security Advisor foram verificadas quanto a privilégios directos. Os papéis `anon` e `authenticated` não têm privilégios directos de SELECT, INSERT, UPDATE ou DELETE sobre essas tabelas. A ausência de políticas é, portanto, compatível com o desenho de acesso indirecto por funções privilegiadas; manter sem alterações até revisão dos respectivos RPCs.
+
+### Revisão das políticas permissivas sobrepostas
+
+As 12 ocorrências do Performance Advisor correspondem a políticas com finalidades e condições de acesso diferentes, incluindo gestão versus leitura, acesso clínico geral versus Psicologia, emissão documental por permissões de template e leitura de movimentos na origem ou destino. Não foram consolidadas automaticamente para evitar alteração acidental do conjunto de utilizadores autorizados.
+
+### Estado de segurança pendente
+
+- A função `public.api_can_manage_patient_allergies(uuid,uuid)` é chamada pelo frontend e valida a sessão, a organização, o paciente e a permissão clínica. Mantém-se sem alteração até existir substituição funcional testada.
+- A protecção de palavras-passe comprometidas permanece desactivada e requer configuração no Auth do Supabase.
+- Não foram detectados avisos críticos pelo Security Advisor.
