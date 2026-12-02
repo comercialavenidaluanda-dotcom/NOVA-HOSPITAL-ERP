@@ -231,6 +231,7 @@
 - Homologação interna e homologação AGT identificadas como estados distintos.
 
 ## Registo de execução
+| 2026-12-02 | Navegação dos módulos | Cartões uniformizados com descrição, estado funcional e botão explícito; rotas dos módulos configurados corrigidas; atalhos da navegação lateral passam a abrir directamente o módulo; apresentação adaptada a telemóvel | `index.html`; commit `a0102be6a9233b6803fd84f56432090135853127`; publicação de produção em validação |
 | 2026-12-02 | OT-008 | Fase 2: criado o Centro de Segurança e Auditoria na navegação institucional; consulta de eventos por organização, período e pesquisa, protegida por RLS/permissão `audit.read`, sem exposição de metadata bruta nem acções de alteração | `security-module.js`; integração em `index.html`; commits `b18f6bf863ce207dfc56a2b2d07f0216b21cb683` e `ee854d8d999d914ae2cdc2ab3f467c5f356142f7`; deployment de produção `READY`; teste visual autenticado e validação com perfil `audit.read` pendentes |
 | 2026-12-02 | OT-008 | Primeira fase: trilho central de auditoria tornado append-only; UPDATE/DELETE bloqueados por trigger e privilégios de mutação retirados ao service_role, mantendo INSERT e leitura autorizada | migration `20261202074937_ot008_audit_events_append_only_v1`; Supabase aplicada e verificação de trigger/permissões aprovada; commit `b3c8f7d5f0d8a591b428e82f7b71c770177e09ab` |
 
