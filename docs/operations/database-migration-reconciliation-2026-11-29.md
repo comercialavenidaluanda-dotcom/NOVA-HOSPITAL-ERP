@@ -303,3 +303,16 @@ Foi aplicada a migração incremental `20261202063337_ot008_optimize_auth_uid_rl
 - Activar a protecção contra palavras-passe comprometidas nas definições Auth do Supabase.
 - Rever a função `public.api_can_manage_patient_allergies(uuid,uuid)` sem remover o fluxo de autorização actualmente usado pelo frontend.
 - Rever as cinco tabelas sem políticas RLS explícitas e confirmar que permanecem inacessíveis por vias directas não autorizadas.
+
+
+## Segunda correcção OT-008 — 2026-12-02
+
+Foi aplicada a migração incremental `20261202063554_ot008_remove_duplicate_patient_name_index_v1`.
+
+- Confirmados dois índices não únicos, válidos e com definição idêntica em `patient.records`.
+- Nenhum dos índices suportava uma constraint.
+- Mantido `patient_records_org_name_idx` e removido apenas `patient_records_org_name_search_idx`.
+- A tabela tinha quatro registos e não foi alterada qualquer linha.
+- O Performance Advisor deixou de apresentar o aviso **Duplicate Index**.
+
+Permanece o aviso **Multiple Permissive Policies** em 12 ocorrências. Estas políticas exigem análise semântica individual antes de qualquer consolidação, porque podem representar caminhos de autorização distintos.
