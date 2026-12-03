@@ -264,6 +264,56 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
  .module-card-v2 .module-open-btn{width:100%}
 }
 
+
+/* NOVA ERP — navegação institucional v2: hierarquia, acessibilidade e adaptação móvel */
+.sidebar{width:100%;min-width:0;gap:0;overflow-y:auto;overscroll-behavior:contain}
+.nav-section{margin:0 0 5px}
+.nav-label{margin:15px 8px 7px;padding:0 10px 8px;border-bottom:1px solid rgba(255,255,255,.11);font-size:9px;line-height:1.35;letter-spacing:.14em;font-weight:800;color:#91abc2}
+.nav{display:grid;gap:3px;padding:0 3px}
+.nav button{width:100%;min-width:0;min-height:41px;padding:9px 11px;gap:10px;border:1px solid transparent;border-radius:9px;font-size:11.5px;line-height:1.35;font-weight:600;white-space:normal}
+.nav button .ico{width:23px;height:23px;flex:0 0 23px;display:grid;place-items:center;border-radius:7px;background:rgba(255,255,255,.075);font-size:13px}
+.nav button.active{background:linear-gradient(90deg,rgba(45,112,194,.34),rgba(45,112,194,.12));border-color:rgba(115,171,231,.25);box-shadow:inset 3px 0 #58a0ed}
+.nav button:focus-visible{outline:3px solid rgba(119,177,238,.65);outline-offset:2px}
+.sidebar-bottom{margin-top:18px;padding:14px 10px 4px;border-top:1px solid rgba(255,255,255,.14)}
+.topbar{min-height:76px;height:auto;gap:18px;padding:12px 28px}
+.topbar>div:first-child{min-width:0}
+.top-title{font-size:16px;line-height:1.3;letter-spacing:-.02em}
+.top-sub{font-size:10px;line-height:1.5}
+.user-area{min-width:0;flex-wrap:wrap;justify-content:flex-end;gap:9px}
+.user-email{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org-select{min-width:130px;max-width:240px;min-height:38px;font-size:11px}
+.content{width:100%;padding:26px clamp(16px,2.2vw,32px)}
+.page-head.page-head--professional{scroll-margin-top:95px}
+@media(max-width:1050px){.app{grid-template-columns:220px minmax(0,1fr)}.topbar{padding:11px 18px}.user-area{gap:7px}.org-select{max-width:180px}}
+@media(max-width:760px){
+ .app{display:flex;flex-direction:column}
+ .sidebar{position:relative;top:auto;z-index:10;min-height:0;max-height:43vh;height:auto;padding:10px 12px 12px;overflow-y:auto;border-right:0;border-bottom:1px solid rgba(255,255,255,.12)}
+ .logo{display:flex;flex-direction:column;padding:5px 8px 10px;border-bottom:1px solid rgba(255,255,255,.14)}
+ .logo strong{font-size:12px;letter-spacing:.1em}.logo small{font-size:9px;margin-top:2px}
+ .nav-section{margin:0}
+ .nav-label{display:block;margin:9px 2px 5px;padding:0 5px 5px;font-size:8px}
+ .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:0}
+ .nav button{min-height:38px;padding:7px 8px;gap:7px;font-size:10px;text-align:left}
+ .nav button .ico{display:grid;width:20px;height:20px;flex-basis:20px;font-size:11px}
+ #configuredAreasNav{margin-top:4px}
+ .sidebar-bottom{display:block;margin-top:10px;padding:8px 5px 0;font-size:9px}
+ .topbar{position:sticky;top:0;z-index:9;min-height:60px;padding:9px 12px;gap:8px}
+ .top-title{font-size:13px}.top-sub{font-size:9px}
+ .user-area{gap:5px}.org-select{max-width:125px;min-width:0;min-height:33px;padding:6px;font-size:9px}
+ .user-area .user-email{display:none}.avatar{width:30px;height:30px}
+ .user-area #logoutBtn{min-height:32px;padding:7px 9px;font-size:10px}
+ .content{padding:16px 12px}
+ .page-head.page-head--professional{padding:15px 14px;gap:12px}
+}
+@media(max-width:380px){
+ .sidebar{max-height:46vh;padding:8px}
+ .nav{grid-template-columns:1fr}
+ .nav button{min-height:35px}
+ .topbar{align-items:flex-start;flex-direction:column}
+ .user-area{width:100%;justify-content:flex-end}
+ .org-select{max-width:150px}
+}
+
 </style>
 </head>
 <body>
@@ -342,23 +392,36 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
 </div>
 
 <section id="appScreen" class="app hidden">
- <aside class="sidebar"><div class="logo"><strong>NOVA HOSPITAL ERP</strong><small>Gestão integrada de saúde</small></div>
- <div class="nav-label">VISÃO GERAL</div><nav class="nav">
- <button class="active" data-page="overview"><span class="ico">▦</span>Painel geral</button>
- </nav><div class="nav-label">OPERAÇÕES CLÍNICAS</div><nav class="nav">
- <button data-page="patients"><span class="ico">♙</span>Pacientes</button>
- <button data-page="reception"><span class="ico">☷</span>Recepção</button>
-  <button data-page="documents"><span class="ico">▤</span>Documentos hospitalares</button>
- <button data-page="finance"><span class="ico">＄</span>Financeiro e facturação</button>
- <button data-page="psychology"><span class="ico">♡</span>Psicologia</button>
- <button data-page="clinical"><span class="ico">✚</span>Processo clínico</button>
- </nav><div class="nav-label">HOSPITAL</div><nav class="nav">
- <button data-page="inpatient"><span class="ico">▤</span>Internamento e camas</button>
- <button data-page="emergency"><span class="ico">✚</span>Urgência e Emergência</button>
- <button data-page="diagnostics"><span class="ico">⌕</span>Pedidos de diagnóstico</button>
- <button data-page="staff"><span class="ico">♧</span>Profissionais</button>
- <button data-page="modules"><span class="ico">▦</span>Todos os módulos</button>
- </nav><div class="nav-label">GESTÃO E ADMINISTRAÇÃO</div><nav class="nav"><button data-page="accounting"><span class="ico">▧</span>Contabilidade</button><button data-page="definitions"><span class="ico">⚙</span>Definições técnicas</button><button data-page="security"><span class="ico">⌑</span>Segurança e auditoria</button></nav><div id="configuredAreasNav"></div><div class="sidebar-bottom">Ambiente institucional<br><span id="connectionState">Sessão protegida</span></div></aside>
+ <aside class="sidebar" aria-label="Navegação principal">
+  <div class="logo"><strong>NOVA HOSPITAL ERP</strong><small>Gestão integrada de saúde</small></div>
+  <div class="nav-section"><div class="nav-label">CENTRO DE COMANDO</div><nav class="nav" aria-label="Centro de comando">
+   <button class="active" data-page="overview"><span class="ico">▦</span>Painel executivo</button>
+  </nav></div>
+  <div class="nav-section"><div class="nav-label">ASSISTÊNCIA CLÍNICA</div><nav class="nav" aria-label="Assistência clínica">
+   <button data-page="patients"><span class="ico">♙</span>Pacientes</button>
+   <button data-page="reception"><span class="ico">☷</span>Recepção e atendimento</button>
+   <button data-page="clinical"><span class="ico">✚</span>Processo clínico</button>
+   <button data-page="psychology"><span class="ico">♡</span>Psicologia</button>
+   <button data-page="documents"><span class="ico">▤</span>Documentos hospitalares</button>
+  </nav></div>
+  <div class="nav-section"><div class="nav-label">OPERAÇÕES HOSPITALARES</div><nav class="nav" aria-label="Operações hospitalares">
+   <button data-page="emergency"><span class="ico">✚</span>Urgência e emergência</button>
+   <button data-page="inpatient"><span class="ico">▤</span>Internamento e camas</button>
+   <button data-page="diagnostics"><span class="ico">⌕</span>Diagnóstico e exames</button>
+   <button data-page="staff"><span class="ico">♧</span>Profissionais</button>
+  </nav></div>
+  <div class="nav-section"><div class="nav-label">GESTÃO CORPORATIVA</div><nav class="nav" aria-label="Gestão corporativa">
+   <button data-page="finance"><span class="ico">＄</span>Financeiro e facturação</button>
+   <button data-page="accounting"><span class="ico">▧</span>Contabilidade</button>
+   <button data-page="definitions"><span class="ico">⚙</span>Definições institucionais</button>
+  </nav></div>
+  <div class="nav-section"><div class="nav-label">GOVERNAÇÃO E CONTROLO</div><nav class="nav" aria-label="Governação e controlo">
+   <button data-page="security"><span class="ico">⌑</span>Segurança e auditoria</button>
+   <button data-page="modules"><span class="ico">▦</span>Catálogo de módulos</button>
+  </nav></div>
+  <div id="configuredAreasNav"></div>
+  <div class="sidebar-bottom">Ambiente institucional<br><span id="connectionState">Sessão protegida</span></div>
+ </aside>
  <main class="main"><header class="topbar"><div><div class="top-title" id="topTitle">Painel geral</div><div class="top-sub">NOVA HOSPITAL ERP · <span id="orgLabel">A carregar instituição</span></div></div><div class="user-area"><select id="organizationSelect" aria-label="Seleccionar instituição" class="org-select"></select><div class="user-email small muted" id="userEmail"></div><div class="avatar" id="avatar">N</div><button class="btn btn-outline small" id="logoutBtn">Sair</button></div></header>
  <div class="content" id="pageContent"></div></main>
 </section>
