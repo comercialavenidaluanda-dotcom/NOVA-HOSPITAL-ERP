@@ -2082,7 +2082,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    '<div class="module-grid">'+(cards||'<div class="empty">Não existem áreas de serviço seleccionadas. Configure os serviços no Perfil institucional.</div>')+'</div>';
  }
  function openHospitalModule(code){
-  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'diagnostics',imaging:'moduleWorkspace',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',intelligence:'overview'};
+  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'diagnostics',imaging:'diagnostics',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',intelligence:'overview'};
   if(!Object.prototype.hasOwnProperty.call(routes,code)){toast('Este módulo não está configurado para esta instituição.','error');return;}
   currentModuleCode=code;activeModuleFilter=null;navigate(routes[code]);
  }
