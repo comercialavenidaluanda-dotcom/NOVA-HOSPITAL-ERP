@@ -1,0 +1,7 @@
+CREATE INDEX diagnostic_result_alerts_order_fk_idx ON clinical.diagnostic_result_alerts(diagnostic_order_id,organization_id);
+CREATE INDEX diagnostic_result_alerts_parameter_fk_idx ON clinical.diagnostic_result_alerts(catalog_parameter_id,organization_id);
+CREATE INDEX diagnostic_result_alerts_ack_user_idx ON clinical.diagnostic_result_alerts(acknowledged_by);
+CREATE INDEX diagnostic_result_alerts_resolved_user_idx ON clinical.diagnostic_result_alerts(resolved_by);
+CREATE INDEX diagnostic_result_alerts_override_user_idx ON clinical.diagnostic_result_alerts(overridden_by);
+CREATE INDEX diagnostic_result_alert_events_org_idx ON clinical.diagnostic_result_alert_events(organization_id);
+CREATE INDEX diagnostic_result_alert_events_actor_idx ON clinical.diagnostic_result_alert_events(actor_user_id);
