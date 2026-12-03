@@ -169,6 +169,47 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
 @media(max-width:760px){.topbar{min-height:60px;padding:9px 14px;align-items:center}.top-title{font-size:14px}.top-sub{font-size:9px}.user-area{gap:7px}.org-select{max-width:138px;min-height:34px;padding:6px 8px;font-size:10px}.avatar{width:31px;height:31px}.page-head.page-head--professional{align-items:stretch;gap:14px;padding:17px 16px;margin-bottom:18px}.page-head-main{align-items:flex-start;gap:12px}.page-head-icon{width:40px;height:40px;border-radius:11px;font-size:18px}.page-head--professional h1{font-size:20px}.page-head--professional p{font-size:11px}.page-head-actions{max-width:none;justify-content:flex-start;width:100%}.page-head-actions .btn{flex:0 0 auto}}
 @media(max-width:420px){.topbar{gap:8px}.user-area{gap:5px}.org-select{max-width:112px}.page-head.page-head--professional{padding:15px 13px}.page-head-kicker{font-size:8px;letter-spacing:.1em}.page-head--professional h1{font-size:18px}.page-head-actions{gap:6px}.page-head-actions .btn{padding:8px 10px;font-size:10px}}
 
+
+/* NOVA ERP — menu hospitalar: acabamento institucional */
+.sidebar{width:100%;background:linear-gradient(180deg,#10243a 0%,#142f4a 100%);padding:24px 16px 18px;border-right:1px solid rgba(255,255,255,.08)}
+.logo{padding:8px 12px 22px}
+.logo strong{font-size:15px;letter-spacing:.11em}
+.logo small{font-size:10px;letter-spacing:.04em}
+.nav-label{margin:18px 8px 7px;padding:0 10px 8px;border-bottom:1px solid rgba(255,255,255,.10);font-size:9px;letter-spacing:.15em;color:#8fa8bf}
+.nav{gap:4px;padding:0 3px}
+.nav button{position:relative;min-height:42px;padding:10px 12px;border:1px solid transparent;border-radius:9px;color:#c8d6e3;font-size:12px;font-weight:600;letter-spacing:.005em;transition:background .16s,border-color .16s,color .16s}
+.nav button .ico{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:rgba(255,255,255,.07);font-size:13px;color:#b9d0e5}
+.nav button:hover{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.07);color:#fff}
+.nav button.active{background:linear-gradient(90deg,rgba(45,112,194,.34),rgba(45,112,194,.12));border-color:rgba(115,171,231,.24);color:#fff;box-shadow:inset 3px 0 #58a0ed}
+.nav button.active .ico{background:#2b5f91;color:#fff}
+.sidebar-bottom{font-size:10px;line-height:1.6;color:#9db1c3}
+.module-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.module-card.module-card-v2{position:relative;isolation:isolate;overflow:hidden;min-height:258px;padding:20px;border:1px solid #dfe7f0;border-radius:15px;background:linear-gradient(155deg,#fff 0%,#fbfdff 100%);box-shadow:0 4px 15px rgba(18,42,68,.045);gap:12px}
+.module-card.module-card-v2:before{content:"";position:absolute;z-index:-1;left:0;top:0;right:0;height:3px;background:linear-gradient(90deg,#245fc3,#36a8bd);opacity:.8}
+.module-card.module-card-v2:hover{transform:translateY(-3px);border-color:#9bbbe2;box-shadow:0 13px 30px rgba(18,42,68,.10)}
+.module-card-top{padding-bottom:4px}
+.module-card-v2 .module-icon{width:48px;height:48px;border:1px solid #e0eaf7;border-radius:13px;background:#f1f6fd;color:#245fc3;font-size:22px}
+.module-state{font-size:9px;letter-spacing:.035em;text-transform:uppercase;padding:6px 9px}
+.module-state.is-ready{background:#eaf6ef;color:#176b45}
+.module-state.is-progress{background:#fff4e3;color:#8a5b12}
+.module-card-v2 h3{font-size:16px;line-height:1.3;letter-spacing:-.02em;color:#172f49}
+.module-card-v2 p{font-size:12px;line-height:1.65;color:#687b90;min-height:58px}
+.module-card-footer{border-top:1px solid #edf1f6;padding-top:12px;gap:11px}
+.module-detail{font-size:10px;line-height:1.5;color:#718398;min-height:28px}
+.module-open-btn{min-height:40px;border-radius:9px;font-size:11px;font-weight:750;letter-spacing:.01em}
+.module-summary{gap:14px;margin-bottom:18px}
+.module-summary>div{min-height:72px;padding:15px 17px;border-color:#e1e8f0;border-radius:13px;box-shadow:0 3px 12px rgba(18,42,68,.035)}
+.module-summary strong{font-size:24px;line-height:1;color:#183b61}
+.module-summary span{font-size:10px;font-weight:650;letter-spacing:.025em;color:#73859a}
+.module-toolbar{padding:11px 13px;border:1px solid #e4eaf1;border-radius:10px;background:#f8fafd}
+.page-head.page-head--professional{padding:24px 26px;border-color:#e1e8f0;border-radius:15px;box-shadow:0 5px 18px rgba(18,42,68,.045)}
+.page-head-icon{width:50px;height:50px;border-radius:14px;background:#eff5fd;border-color:#dce8f7}
+.page-head-kicker{font-size:9px;letter-spacing:.15em}
+.page-head--professional h1{font-size:clamp(21px,2vw,26px)}
+.page-head--professional p{font-size:12px;line-height:1.65}
+@media(max-width:1050px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.module-grid{grid-template-columns:1fr}.module-card.module-card-v2{min-height:0;padding:17px}.module-card-v2 p{min-height:0}.sidebar{padding:9px;background:#10243a}.nav{gap:6px}.nav button{min-height:38px}.nav button.active{box-shadow:inset 0 -2px #58a0ed}.nav button .ico{display:none}.page-head.page-head--professional{padding:17px;align-items:flex-start;flex-direction:column}.page-head-actions{max-width:none;width:100%;justify-content:flex-start}}
+
 </style>
 </head>
 <body>
