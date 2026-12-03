@@ -41,6 +41,14 @@ Não activar emissão fiscal de produção, não introduzir dados clínicos reai
 - Cinco funções `SECURITY DEFINER` expostas a `authenticated` foram assinaladas pelo linter. As funções verificadas rejeitam chamadas sem sessão e validam permissões/escopo de organização; não revogar execução nem mudar para `SECURITY INVOKER` sem testes de regressão e substituição dos fluxos que dependem delas.
 - Existem avisos de políticas permissivas sobrepostas e índices de chaves estrangeiras sem índice. Rever por prioridade, sem consolidação automática.
 
+### Revisão das funções privilegiadas e alergias
+
+- As cinco funções públicas `SECURITY DEFINER` assinaladas foram inspeccionadas directamente na base de dados.
+- As cinco têm `search_path` fixo; nenhuma permite execução a `anon`; todas permitem execução a `authenticated`. As funções de transferência de farmácia verificam sessão, permissão organizacional e acesso à unidade/departamento adequado a cada etapa (origem para expedição, destino para recepção, ambos os locais para criação/listagem).
+- O fluxo de alergias usa também funções internas `SECURITY DEFINER` (`patient.register_patient_allergy` e `patient.update_patient_allergy_status`). Estas verificam sessão, permissão `clinical.write` e associação do paciente à organização. A política RLS da tabela `patient.allergies` também é baseada na permissão organizacional.
+- O registo central de pacientes não tem campos directos de unidade/departamento. Assim, o âmbito organizacional do acesso às alergias pode ser uma decisão clínica deliberada, mas deve ser formalmente confirmado pelo responsável clínico e testado com perfis de diferentes unidades/departamentos. Não alterei políticas nem funções nesta revisão.
+- A função de consulta de capacidade `api_can_manage_patient_allergies` é usada pelo interface para apresentar acções de alergias; a autorização efectiva continua a ser validada no servidor pelas funções de escrita.
+
 ### Dados e fiscalidade
 - A base contém 3 utilizadores Auth, 1 organização, 2 memberships, 43 registos no inventário de dados de teste e 1 execução de teste.
 - O runtime fiscal está em `homologation`, com estado `not_registered`.
