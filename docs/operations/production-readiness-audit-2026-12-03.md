@@ -24,8 +24,11 @@ Não activar emissão fiscal de produção, não introduzir dados clínicos reai
 ### Base de dados e migrações
 - 244 migrações registadas como aplicadas no Supabase.
 - 41 ficheiros SQL encontrados em `supabase/migrations` na branch `main`.
-- 37 nomes de migração correspondem exactamente após normalização do prefixo de versão.
-- 207 migrações aplicadas não têm ficheiro SQL correspondente na branch `main`. Isto não prova perda do SQL original: é uma lacuna de rastreabilidade que exige recuperação a partir de branches, commits ou backups.
+- Foram inspeccionadas `main` e 14 branches com directório de migrações acessível; duas branches adicionais não tinham esse directório.
+- Foram encontrados 50 ficheiros SQL distintos no total entre as branches inspeccionadas (41 em `main` e 9 adicionais noutras branches).
+- 37 nomes de migração correspondem exactamente na branch `main`; 41 correspondem quando também se consideram as branches inspeccionadas.
+- 203 migrações aplicadas continuam sem ficheiro SQL correspondente por nome nas branches inspeccionadas. Isto não prova perda do SQL original: é uma lacuna de rastreabilidade que exige recuperação a partir de commits ou backups.
+- Os nove ficheiros adicionais encontrados noutras branches não foram copiados para `main`: devem ser comparados com o esquema aplicado e revistos antes de qualquer integração.
 - 135 tabelas funcionais analisadas com RLS activo; 83 também têm FORCE ROW LEVEL SECURITY.
 - Cinco tabelas internas têm RLS sem políticas explícitas. A consulta de privilégios confirmou que `anon` e `authenticated` não têm privilégios directos de leitura/escrita nessas tabelas. Manter este desenho até revisão dos RPCs que as utilizam.
 - Os dois buckets de Storage identificados (`organization-assets` e `patient-photos`) são privados.
