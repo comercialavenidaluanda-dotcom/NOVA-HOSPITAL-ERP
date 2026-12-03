@@ -1996,7 +1996,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    surgery:['⚕','Cirurgia / Bloco operatório','Programação cirúrgica, salas, equipas, checklist e recobro.','Módulo cirúrgico disponível'],
    maternity:['♧','Maternidade','Admissão obstétrica, trabalho de parto, parto, puerpério e recém-nascido.','Módulo de maternidade disponível'],
    pediatrics:['♡','Pediatria e neonatologia','Atendimento pediátrico, crescimento, desenvolvimento e cuidados neonatais.','Módulo pediátrico disponível'],
-   laboratory:['⚗','Laboratório (LIS)','Pedidos de análises, colheitas, processamento, validação e resultados.','Integração LIS em desenvolvimento'],
+   laboratory:['⚗','Laboratório (LIS)','Pedidos de análises, colheitas, processamento, validação e resultados.','Gestão laboratorial disponível · integração de analisadores externos por configurar'],
    imaging:['▧','Imagiologia (RIS/PACS)','Pedidos de exames, agenda, execução, laudos e arquivo de imagens.','Integração RIS/PACS em desenvolvimento'],
    pharmacy:['▥','Farmácia e aprovisionamento','Catálogo, lotes, stocks, dispensa, transferências e compras.','Gestão farmacêutica disponível'],
    psychology:['🧠','Psicologia','Avaliação, planos terapêuticos, sessões e acompanhamento familiar.','Área clínica disponível'],
@@ -2027,7 +2027,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    '<div class="module-grid">'+(cards||'<div class="empty">Não existem áreas de serviço seleccionadas. Configure os serviços no Perfil institucional.</div>')+'</div>';
  }
  function openHospitalModule(code){
-  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'moduleWorkspace',imaging:'moduleWorkspace',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',intelligence:'overview'};
+  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'diagnostics',imaging:'moduleWorkspace',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',intelligence:'overview'};
   if(!Object.prototype.hasOwnProperty.call(routes,code)){toast('Este módulo não está configurado para esta instituição.','error');return;}
   currentModuleCode=code;activeModuleFilter=null;navigate(routes[code]);
  }
