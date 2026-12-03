@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS diagnostic_result_alerts_manage_scoped ON clinical.diagnostic_result_alerts;
+REVOKE UPDATE ON clinical.diagnostic_result_alerts FROM authenticated;
