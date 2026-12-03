@@ -2898,10 +2898,13 @@ function bindPage(){
  }
  function renderConfiguredAreasNav(){
   const host=$('configuredAreasNav');if(!host)return;
-  const names={outpatient:'Consulta externa',inpatient:'Internamento',emergency:'Urgência',surgery:'Cirurgia',maternity:'Maternidade',pediatrics:'Pediatria',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários'};
-  const codes=Array.isArray(institutionBlueprint?.service_lines)?institutionBlueprint.service_lines:[];
-  host.innerHTML=codes.length?'<div class="nav-label">ÁREAS CONFIGURADAS</div><nav class="nav">'+codes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'<button type="button" data-configured-area="__all"><span class="ico">▤</span>Ver todos os módulos</button></nav>':'';
-  host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>{const code=btn.dataset.configuredArea;if(code==='__all'){activeModuleFilter=null;navigate('modules');return;}openHospitalModule(code);}));
+  const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem'};
+  const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology']);
+  const codes=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
+  if(institutionBlueprint?.institution_type==='hospital'&&!codes.includes('nursing'))codes.push('nursing');
+  const uniqueCodes=[...new Set(codes)].filter(code=>!routesAlreadyInMainMenu.has(code));
+  host.innerHTML=uniqueCodes.length?'<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS E SERVIÇOS</div><nav class="nav" aria-label="Módulos clínicos e serviços">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>':'';
+  host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>openHospitalModule(btn.dataset.configuredArea)));
  }
  async function renderDashboardCharts(d,analytics){
  const activity=$('dashboardActivityChart'),capacity=$('dashboardCapacityChart'),trend=$('dashboardTrendChart');if(!activity||!capacity)return;
