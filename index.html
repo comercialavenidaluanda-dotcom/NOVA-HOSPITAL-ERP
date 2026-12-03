@@ -406,6 +406,35 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
  #appScreen .module-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
+
+/* NOVA ERP · menu completo: nenhuma área funcional é ocultada */
+#appScreen .sidebar{display:flex;flex-direction:column;gap:4px}
+#appScreen .nav-section{display:block;flex:0 0 auto}
+#appScreen .nav-label{display:block}
+#appScreen .nav{display:flex;flex-direction:column;overflow:visible}
+#appScreen .nav button{display:flex;width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+#appScreen #configuredAreasNav{display:block;flex:0 0 auto}
+#appScreen .sidebar-bottom{display:block;margin-top:auto}
+@media(max-width:760px){
+ #appScreen .sidebar{position:relative;top:auto;z-index:10;width:100%;height:auto;min-height:0;max-height:48vh;overflow-y:auto;overflow-x:hidden;display:block;padding:10px 12px 12px;border-bottom:1px solid rgba(255,255,255,.12);scrollbar-width:thin}
+ #appScreen .logo{display:block;padding:4px 8px 10px;margin:0}
+ #appScreen .logo strong{font-size:12px}
+ #appScreen .logo small{font-size:9px}
+ #appScreen .nav-section{display:block;margin:0 0 7px}
+ #appScreen .nav-label{display:block;padding:9px 8px 5px;font-size:9px;letter-spacing:.12em}
+ #appScreen .nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;overflow:visible;padding:0}
+ #appScreen .nav button{display:flex;align-items:center;min-width:0;width:100%;min-height:38px;padding:8px 9px;border-radius:8px;font-size:10px;line-height:1.25;white-space:normal}
+ #appScreen .nav button .ico{display:inline-flex;align-items:center;justify-content:center;width:19px;min-width:19px;flex:0 0 19px;font-size:14px}
+ #appScreen .nav button.active:before{left:0;right:auto;top:7px;bottom:7px;width:3px;height:auto}
+ #appScreen #configuredAreasNav{display:block}
+ #appScreen .sidebar-bottom{display:block;padding:8px;margin-top:4px;font-size:9px}
+ #appScreen .topbar{position:relative;top:auto;z-index:1}
+}
+@media(max-width:390px){
+ #appScreen .nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #appScreen .nav button{font-size:9px;padding:7px 6px}
+}
+
 </style>
 </head>
 <body>
