@@ -210,6 +210,60 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
 @media(max-width:1050px){.module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.module-grid{grid-template-columns:1fr}.module-card.module-card-v2{min-height:0;padding:17px}.module-card-v2 p{min-height:0}.sidebar{padding:9px;background:#10243a}.nav{gap:6px}.nav button{min-height:38px}.nav button.active{box-shadow:inset 0 -2px #58a0ed}.nav button .ico{display:none}.page-head.page-head--professional{padding:17px;align-items:flex-start;flex-direction:column}.page-head-actions{max-width:none;width:100%;justify-content:flex-start}}
 
+
+/* NOVA ERP — sistema único de botões e acções em todos os módulos */
+:root{
+ --nova-action:#1768c5;
+ --nova-action-hover:#1057a8;
+ --nova-action-border:#d4dfeb;
+ --nova-action-text:#28445f;
+}
+.content .btn,.page-head-actions .btn,.module-open-btn,.toolbar .btn,.panel .btn{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ min-height:40px;padding:10px 15px;border:1px solid transparent;border-radius:9px;
+ font-family:inherit;font-size:12px;font-weight:700;line-height:1.2;letter-spacing:.005em;
+ text-decoration:none;white-space:normal;cursor:pointer;
+ transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.content .btn-primary,.page-head-actions .btn-primary,.module-open-btn.btn-primary,.panel .btn-primary{
+ background:var(--nova-action);border-color:var(--nova-action);color:#fff;
+ box-shadow:0 2px 5px rgba(23,104,197,.14);
+}
+.content .btn-primary:hover,.page-head-actions .btn-primary:hover,.module-open-btn.btn-primary:hover,.panel .btn-primary:hover{
+ background:var(--nova-action-hover);border-color:var(--nova-action-hover);box-shadow:0 5px 12px rgba(23,104,197,.20);transform:translateY(-1px);
+}
+.content .btn-outline,.page-head-actions .btn-outline,.panel .btn-outline,.toolbar .btn-outline{
+ background:#fff;border-color:var(--nova-action-border);color:var(--nova-action-text);box-shadow:0 1px 2px rgba(20,45,70,.035);
+}
+.content .btn-outline:hover,.page-head-actions .btn-outline:hover,.panel .btn-outline:hover,.toolbar .btn-outline:hover{
+ background:#f3f7fc;border-color:#a9bfd8;color:#173d65;box-shadow:0 3px 8px rgba(20,45,70,.07);
+}
+.content .btn-light,.panel .btn-light{background:#edf4fb;border-color:#e0eaf4;color:#294c6d}
+.content .btn-light:hover,.panel .btn-light:hover{background:#e1edf9;border-color:#cbdced}
+.content .btn-danger,.panel .btn-danger{background:#fff5f4;border-color:#f0d2cf;color:#a52d2a}
+.content .btn-danger:hover,.panel .btn-danger:hover{background:#ffe9e7;border-color:#e8b9b4}
+.content .btn:focus-visible,.page-head-actions .btn:focus-visible,.module-open-btn:focus-visible,.nav button:focus-visible{
+ outline:3px solid rgba(40,126,214,.28);outline-offset:2px;
+}
+.content .btn:active,.page-head-actions .btn:active,.module-open-btn:active{transform:translateY(0)}
+.content .btn:disabled,.page-head-actions .btn:disabled,.module-open-btn:disabled,.panel .btn:disabled{
+ opacity:.48;cursor:not-allowed;transform:none;box-shadow:none;
+}
+.content .btn.small,.page-head-actions .btn.small,.toolbar .btn.small{min-height:34px;padding:8px 11px;font-size:11px;border-radius:8px}
+.module-card.module-card-v2{display:flex;flex-direction:column;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.module-card-v2 .module-card-footer{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.module-card-v2 .module-detail{flex:1 1 130px}
+.module-card-v2 .module-open-btn{flex:0 0 auto;min-width:126px;min-height:40px}
+.module-card-v2 .module-open-btn.btn-outline{background:#f7faff;border-color:#d5e2f1;color:#28537f}
+.module-card-v2 .module-open-btn.btn-outline:hover{background:#edf5ff;border-color:#a9c5e5}
+.module-summary>div{display:flex;flex-direction:column;justify-content:center;gap:6px}
+.module-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:760px){
+ .content .btn,.page-head-actions .btn,.panel .btn,.toolbar .btn{min-height:40px}
+ .module-card-v2 .module-card-footer{align-items:stretch;flex-direction:column}
+ .module-card-v2 .module-open-btn{width:100%}
+}
+
 </style>
 </head>
 <body>
