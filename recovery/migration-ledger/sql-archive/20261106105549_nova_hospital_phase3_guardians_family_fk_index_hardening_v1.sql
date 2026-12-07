@@ -1,0 +1,12 @@
+
+create index patient_guardians_org_fk_idx on patient.guardians(organization_id);
+create index patient_guardians_user_fk_idx on patient.guardians(user_id);
+create index patient_guardians_created_by_fk_idx on patient.guardians(created_by);
+
+create index patient_guardian_links_patient_org_fk_idx on patient.guardian_patient_links(patient_id,organization_id);
+create index patient_guardian_links_guardian_org_fk_idx on patient.guardian_patient_links(guardian_id,organization_id);
+
+create index patient_guardian_consents_patient_org_fk_idx on patient.guardian_consents(patient_id,organization_id);
+create index patient_guardian_consents_guardian_org_fk_idx on patient.guardian_consents(guardian_id,organization_id);
+create index patient_guardian_consents_relationship_org_fk_idx on patient.guardian_consents(guardian_patient_link_id,organization_id);
+create index patient_guardian_consents_recorded_by_fk_idx on patient.guardian_consents(recorded_by);
