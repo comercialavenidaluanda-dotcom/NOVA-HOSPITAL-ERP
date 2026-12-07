@@ -1,0 +1,3 @@
+
+alter table patient.guardian_patient_links
+  validate constraint guardian_legal_verification_consistency_ck;
