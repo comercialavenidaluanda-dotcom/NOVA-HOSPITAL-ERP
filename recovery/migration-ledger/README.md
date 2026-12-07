@@ -30,11 +30,11 @@ This workstream is isolated from `main`. No production database migration was ap
 
 ## Current checkpoint
 
-The recovery branch has been created from `main` and its existence verified. The initial audit found the ledger counts above. The SQL archive export and content-level diff remain pending; no migration files have yet been reconstructed in this branch.
+The recovery branch has been created from `main` and its existence verified. The initial audit found the ledger counts above. An archival export is in progress under `recovery/migration-ledger/sql-archive/`. At this checkpoint, 82 of the 237 non-exact ledger entries (210 ledger-only + 27 version-drift) have been exported from the preserved Supabase `statements` payloads. These files are archival evidence only, not executable migration candidates. Content-level comparison of the 27 version-drift pairs remains pending.
 
 ## Required completion evidence
 
-- Export of the 210 ledger-only migration records with original version/name and statements.
+- Complete export of the 210 ledger-only records and 27 version-drift SQL payloads (237 files total).
 - Content comparison for all 27 version-drift pairs.
 - Content review of the four GitHub-only files against the actual ledger SQL and live schema.
 - A machine-readable reconciliation report with per-file SHA-256 checksums.
