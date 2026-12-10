@@ -3501,7 +3501,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
 
 /* Extensão incremental: encarregados, consentimentos e notas clínicas. */
 const __novaPsychologyHistoryBase=loadPsychologyPatientHistory;
-async function loadPsychologyPatientHistory(patientId){
+loadPsychologyPatientHistory=async function(patientId){
  await __novaPsychologyHistoryBase(patientId);
  const p=psychologySelectedPatient,host=$('psychologyPatientHistory');if(!p||!host)return;
  const [links,consents,sessions]=await Promise.all([
