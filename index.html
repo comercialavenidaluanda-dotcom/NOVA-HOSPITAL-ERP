@@ -1478,13 +1478,8 @@ async function loadReceptionDocuments(){
  async function loadBudgetExecutionPanel(){
   const table=$('budgetExecutionTable');if(!table)return;
   try{
-   const budgetDb=supabase.schema('budget');
-   const [execution,receipts]=await Promise.all([
-    budgetDb.from('v_appropriation_execution').select('*').eq('organization_id',org()).order('fiscal_year',{ascending:false}).order('program_code',{ascending:true}),
-    budgetDb.from('v_funding_receipts_summary').select('*').eq('organization_id',org()).order('source_code',{ascending:true})
-   ]);
-   if(execution.error)throw execution.error;if(receipts.error)throw receipts.error;
-   const rows=execution.data||[],funds=receipts.data||[],sum=k=>rows.reduce((n,r)=>n+Number(r[k]||0),0),fmt=n=>moneyAOA(n);
+   const workspace=await publicCall('api_budget_execution_workspace',{p_organization_id:org()});
+   const rows=workspace?.appropriations||[],funds=workspace?.funding_sources||[],sum=k=>rows.reduce((n,r)=>n+Number(r[k]||0),0),fmt=n=>moneyAOA(n);
    const stats=$('budgetStats');if(stats)stats.innerHTML=stat('Dotação revista',fmt(sum('revised_amount')),'Orçamento aprovado')+stat('Por cabimentar',fmt(sum('unreserved_balance')),'Saldo disponível')+stat('Comprometido',fmt(sum('committed_amount')),'Compromissos registados')+stat('Pago',fmt(sum('paid_amount')),'Execução financeira');
    table.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Exercício</th><th>Programa / rubrica</th><th>Fonte</th><th>Dotação revista</th><th>Cabimentado</th><th>Comprometido</th><th>Liquidado</th><th>Pago</th><th>Saldo livre</th><th>Execução</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.fiscal_year)+'</td><td><strong>'+esc(r.program_code||'')+'</strong><br>'+esc(r.program_name||r.appropriation_description||'')+'</td><td>'+esc(r.source_name||'—')+'</td><td>'+fmt(r.revised_amount)+'</td><td>'+fmt(r.reserved_amount)+'</td><td>'+fmt(r.committed_amount)+'</td><td>'+fmt(r.liquidated_amount)+'</td><td>'+fmt(r.paid_amount)+'</td><td>'+fmt(r.unreserved_balance)+'</td><td>'+Number(r.execution_paid_pct||0).toFixed(2)+'%</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem dotações orçamentais registadas para esta instituição.</div>';
    const funding=$('budgetFundingTable');if(funding)funding.innerHTML=funds.length?'<div class="table-wrap"><table><thead><tr><th>Fonte de financiamento</th><th>Tipo</th><th>Recebido confirmado</th><th>Registos confirmados</th><th>Recebimentos pendentes</th><th>Valor pendente</th></tr></thead><tbody>'+funds.map(r=>'<tr><td>'+esc(r.source_code||'')+' · '+esc(r.source_name||'')+'</td><td>'+esc(r.source_type||'')+'</td><td>'+fmt(r.confirmed_received_amount)+'</td><td>'+esc(r.confirmed_receipts_count)+'</td><td>'+esc(r.pending_receipts_count)+'</td><td>'+fmt(r.pending_receipt_amount)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem fontes de financiamento registadas.</div>';
