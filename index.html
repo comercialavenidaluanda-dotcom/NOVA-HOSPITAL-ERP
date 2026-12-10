@@ -2959,12 +2959,14 @@ function bindPage(){
  }
  function renderConfiguredAreasNav(){
   const host=$('configuredAreasNav');if(!host)return;
-  const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem'};
-  const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology']);
-  const codes=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
-  if(institutionBlueprint?.institution_type==='hospital')codes.push('surgery','maternity','pediatrics','laboratory','imaging','pharmacy','rehabilitation','home_care','nursing');
+  const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem',diagnostics:'Diagnóstico e exames',accounting:'Contabilidade',finance:'Gestão financeira e facturação',staff:'Recursos humanos e profissionais',security:'Segurança, auditoria e conformidade',intelligence:'Indicadores e Business Intelligence'};
+  const hospitalCatalog=['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence'];
+  const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology','accounting','security']);
+  const configured=Array.isArray(institutionBlueprint?.service_lines)?institutionBlueprint.service_lines:[];
+  const isHospital=!institutionBlueprint||institutionBlueprint.institution_type==='hospital';
+  const codes=isHospital?hospitalCatalog:[...configured,'diagnostics','accounting','finance','staff','security','intelligence'];
   const uniqueCodes=[...new Set(codes)].filter(code=>!routesAlreadyInMainMenu.has(code));
-  host.innerHTML=uniqueCodes.length?'<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS E SERVIÇOS</div><nav class="nav" aria-label="Módulos clínicos e serviços">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>':'';
+  host.innerHTML='<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS, OPERACIONAIS E DE GESTÃO</div><nav class="nav" aria-label="Módulos clínicos, operacionais e de gestão">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>';
   host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>openHospitalModule(btn.dataset.configuredArea)));
  }
  async function renderDashboardCharts(d,analytics){
