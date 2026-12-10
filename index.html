@@ -1066,7 +1066,8 @@ async function loadReceptionDocuments(){
   preview.disabled=true;save.disabled=true;feedback.textContent=mode==='preview'?'A preparar a pré-visualização…':'A guardar a ficha clínica no arquivo…';
   try{
    const id=clinicalEncounter.encounter_id,orgId=org();
-   const [diagnoses,observations,notes,treatments,referrals,orders]=await Promise.all([
+   const [encounterRow,diagnoses,observations,notes,treatments,referrals,orders]=await Promise.all([
+    supabase.schema('clinical').from('encounters').select('encounter_number,encounter_type,status,opened_at,chief_complaint').eq('organization_id',orgId).eq('id',id).single(),
     supabase.schema('clinical').from('diagnoses').select('description,diagnosis_code,diagnosis_type,is_primary,diagnosed_at').eq('organization_id',orgId).eq('encounter_id',id).order('diagnosed_at',{ascending:false}),
     supabase.schema('clinical').from('observations').select('observation_label,value_numeric,value_text,unit,notes,measured_at').eq('organization_id',orgId).eq('encounter_id',id).order('measured_at',{ascending:false}),
     supabase.schema('clinical').from('clinical_notes').select('note_type,note_body,status,created_at').eq('organization_id',orgId).eq('encounter_id',id).order('created_at',{ascending:false}),
@@ -1074,18 +1075,19 @@ async function loadReceptionDocuments(){
     supabase.schema('clinical').from('referrals').select('referred_to_specialty,reason,urgency,status,requested_at').eq('organization_id',orgId).eq('encounter_id',id).order('requested_at',{ascending:false}),
     supabase.schema('clinical').from('diagnostic_orders').select('order_type,test_name,priority,status,result_summary,result_details,requested_at').eq('organization_id',orgId).eq('encounter_id',id).order('requested_at',{ascending:false})
    ]);
-   for(const result of [diagnoses,observations,notes,treatments,referrals,orders])if(result.error)throw result.error;
+   for(const result of [encounterRow,diagnoses,observations,notes,treatments,referrals,orders])if(result.error)throw result.error;
+   const encounter={...clinicalEncounter,...encounterRow.data};
    const fmtDate=v=>v?new Date(v).toLocaleString('pt-AO'):'—';
    const join=(rows,fn)=>rows?.length?rows.map(fn).join('\n'):'Sem registos à data de emissão.';
    const content={
     document_type:'CLINICAL_ENCOUNTER',
     patient_name:clinicalPatient.preferred_name||clinicalPatient.full_name||'Paciente',
     patient_number:clinicalPatient.patient_number||'—',
-    encounter_number:clinicalEncounter.encounter_number||'—',
-    encounter_type:clinicalEncounter.encounter_type||'—',
-    encounter_status:clinicalEncounter.encounter_status||clinicalEncounter.status||'—',
-    opened_at:fmtDate(clinicalEncounter.opened_at),
-    chief_complaint:clinicalEncounter.chief_complaint||'Não indicada no episódio.',
+    encounter_number:encounter.encounter_number||'—',
+    encounter_type:encounter.encounter_type||'—',
+    encounter_status:encounter.encounter_status||encounter.status||'—',
+    opened_at:fmtDate(encounter.opened_at),
+    chief_complaint:encounter.chief_complaint||'Não indicada no episódio.',
     diagnosis:join(diagnoses.data,x=>(x.is_primary?'[Principal] ':'')+x.description+(x.diagnosis_code?' ('+x.diagnosis_code+')':'')+' · '+(x.diagnosis_type||'')),
     observations:join(observations.data,x=>x.observation_label+': '+(x.value_numeric??x.value_text??'—')+' '+(x.unit||'')+(x.notes?' — '+x.notes:'')),
     clinical_notes:join(notes.data,x=>'['+x.note_type+' · '+x.status+' · '+fmtDate(x.created_at)+'] '+x.note_body),
