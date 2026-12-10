@@ -2123,7 +2123,8 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const configured=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
   if(institutionBlueprint?.institution_type==='hospital'&&!configured.includes('nursing'))configured.push('nursing');
   const managementModules=institutionBlueprint?.institution_type==='hospital'?['diagnostics','accounting','finance','staff','security','intelligence']:[];
-  const catalogCodes=[...new Set([...configured,...managementModules])];
+  const hospitalCatalogModules=institutionBlueprint?.institution_type==='hospital'?['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence']:[];
+  const catalogCodes=[...new Set([...configured,...hospitalCatalogModules,...managementModules])];
   const selected=activeModuleFilter?catalogCodes.filter(x=>x===activeModuleFilter):catalogCodes;
   const items=selected.map(code=>({code,meta:labels[code]||['▦',code,'Área institucional configurada.','Configuração por validar']}));
   const title=institutionBlueprint?.institution_type==='hospital'?'Módulos do Hospital':'Módulos da Instituição';
@@ -2961,7 +2962,7 @@ function bindPage(){
   const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem'};
   const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology']);
   const codes=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
-  if(institutionBlueprint?.institution_type==='hospital'&&!codes.includes('nursing'))codes.push('nursing');
+  if(institutionBlueprint?.institution_type==='hospital')codes.push('surgery','maternity','pediatrics','laboratory','imaging','pharmacy','rehabilitation','home_care','nursing');
   const uniqueCodes=[...new Set(codes)].filter(code=>!routesAlreadyInMainMenu.has(code));
   host.innerHTML=uniqueCodes.length?'<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS E SERVIÇOS</div><nav class="nav" aria-label="Módulos clínicos e serviços">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>':'';
   host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>openHospitalModule(btn.dataset.configuredArea)));
