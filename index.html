@@ -554,7 +554,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
  const PROJECT_URL='https://kpeoczaqxucumgunfweq.supabase.co';
  const DEFAULT_PUBLISHABLE_KEY='sb_publishable_9R24dJWZvB5fIJI-zUbDcA_dUAxjDSV';
  let pharmacyActiveInventoryCountId=null;
- let supabase=null, currentUser=null, currentPage='overview', currentOrganizationId=null, userOrganizations=[], institutionBlueprint=null, activeModuleFilter=null, currentModuleCode='nursing', receptionPresetVisitType='walk_in', receptionDocumentTemplates=[], documentTemplatesCache=[], documentRows=[], documentAuditRows=[], documentCenterTemplates=[], documentCenterPatient=null, documentCenterRows=[], financeWorkspace=null, financePatient=null, financeQuoteRequest=0, financeQuoteTimer=null, accountingWorkspace=null,pharmacyWorkspaceData={medications:[],suppliers:[],locations:[],lots:[],prescriptions:[],prescriptionItems:[],purchaseOrders:[],transfers:[]};
+ let supabase=null, currentUser=null, currentPage='overview', currentOrganizationId=null, userOrganizations=[], institutionBlueprint=null, activeModuleFilter=null, currentModuleCode='nursing', receptionPresetVisitType='walk_in', receptionDocumentTemplates=[], documentTemplatesCache=[], documentRows=[], documentAuditRows=[], documentCenterTemplates=[], documentCenterPatient=null, documentCenterRows=[], documentCenterDraftId=null, documentCenterDraftRows=[], financeWorkspace=null, financePatient=null, financeQuoteRequest=0, financeQuoteTimer=null, accountingWorkspace=null,pharmacyWorkspaceData={medications:[],suppliers:[],locations:[],lots:[],prescriptions:[],prescriptionItems:[],purchaseOrders:[],transfers:[]};
  const $=id=>document.getElementById(id);
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  window.novaLoginSubmit=async function(e){
@@ -1331,10 +1331,26 @@ async function loadReceptionDocuments(){
   const actionStatus=w.document.createElement('span');actionStatus.style.cssText='font:11px Arial,sans-serif;color:#526579;flex-basis:100%;text-align:right';actions.append(downloadBtn,printBtn,actionStatus);w.document.body.insertBefore(actions,w.document.body.firstChild);
   const loadLibrary=urls=>new Promise(resolve=>{let index=0;const next=()=>{if(index>=urls.length){resolve(false);return;}const script=w.document.createElement('script');script.src=urls[index++];script.onload=()=>resolve(true);script.onerror=next;w.document.head.appendChild(script);};next();});
   const pdfFileName=(String(d.document_number||d.document_code||'documento').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'')||'documento')+'.pdf';
+  const pdfOptions={filename:pdfFileName,margin:10,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',ignoreElements:el=>el.classList?.contains('document-actions')},jsPDF:{unit:'mm',format:'a4',orientation:(snap.orientation||snap.template_config?.orientation)==='landscape'?'landscape':'portrait'},pagebreak:{mode:['css','legacy']}};
   const generateDocumentPdf=async()=>{if(!w.html2pdf){const loaded=await loadLibrary(['https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js','https://unpkg.com/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js']);if(!loaded||!w.html2pdf)throw new Error('A biblioteca de PDF não ficou disponível. Utilize a opção Imprimir.');}
-   await w.html2pdf().set({filename:pdfFileName,margin:10,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',ignoreElements:el=>el.classList?.contains('document-actions')},jsPDF:{unit:'mm',format:'a4',orientation:(snap.orientation||snap.template_config?.orientation)==='landscape'?'landscape':'portrait'},pagebreak:{mode:['css','legacy']}}).from(w.document.body).save();
+   return await w.html2pdf().set(pdfOptions).from(w.document.body).outputPdf('blob');
   };
-  const runPdfDownload=async()=>{downloadBtn.disabled=true;actionStatus.textContent='A gerar o PDF…';try{await generateDocumentPdf();actionStatus.textContent='PDF gerado e descarregado.';downloadBtn.textContent='Descarregar novamente';}catch(pdfError){actionStatus.textContent=(pdfError.message||'Falha ao gerar PDF')+' Pode utilizar Imprimir e escolher Guardar como PDF.';}finally{downloadBtn.disabled=false;}};
+  const runPdfDownload=async()=>{downloadBtn.disabled=true;actionStatus.textContent='A gerar o PDF…';try{
+    const pdfBlob=await generateDocumentPdf(),objectUrl=w.URL.createObjectURL(pdfBlob),link=w.document.createElement('a');link.href=objectUrl;link.download=pdfFileName;w.document.body.appendChild(link);link.click();link.remove();setTimeout(()=>w.URL.revokeObjectURL(objectUrl),60000);
+    actionStatus.textContent='PDF descarregado.';
+    if(d.id&&d.document_number&&d.document_number!=='PRÉ-VISUALIZAÇÃO'){
+     try{
+      const orgId=org(),safeName=pdfFileName.replace(/[^A-Za-z0-9._-]/g,'_'),storagePath=orgId+'/'+d.id+'/'+safeName;
+      const uploaded=await supabase.storage.from('hospital-documents').upload(storagePath,pdfBlob,{contentType:'application/pdf',upsert:true});
+      if(uploaded.error)throw uploaded.error;
+      let digest=null;try{const bytes=await pdfBlob.arrayBuffer(),hash=await window.crypto.subtle.digest('SHA-256',bytes);digest=Array.from(new Uint8Array(hash)).map(x=>x.toString(16).padStart(2,'0')).join('');}catch(_){}
+      const attached=await supabase.schema('documents').rpc('attach_issued_pdf',{p_organization_id:orgId,p_document_id:d.id,p_storage_path:storagePath,p_size_bytes:pdfBlob.size,p_sha256:digest});
+      if(attached.error)throw attached.error;
+      actionStatus.textContent='PDF descarregado e arquivado com segurança.';
+     }catch(archiveError){actionStatus.textContent='PDF descarregado; não foi possível arquivar automaticamente: '+(archiveError.message||'verifique permissões/conexão')+'.';}
+    }else if(!d.id){actionStatus.textContent='Pré-visualização: o PDF foi descarregado, mas ainda não foi arquivado porque o documento não foi emitido.';}
+    downloadBtn.textContent='Descarregar novamente';
+   }catch(pdfError){actionStatus.textContent=(pdfError.message||'Falha ao gerar PDF')+' Pode utilizar Imprimir e escolher Guardar como PDF.';}finally{downloadBtn.disabled=false;}};
   downloadBtn.addEventListener('click',runPdfDownload);printBtn.addEventListener('click',()=>w.print());
   const jobs=[];
   if(verify)jobs.push(loadLibrary(['https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js','https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js']).then(ok=>{const host=w.document.getElementById('documentQr');if(ok&&w.QRCode&&host){host.textContent='';new w.QRCode(host,{text:verify,width:116,height:116,correctLevel:w.QRCode.CorrectLevel.M});}else if(host){host.textContent='Valide em: '+verify;}}));
@@ -1352,7 +1368,7 @@ async function loadReceptionDocuments(){
 
  function renderDocumentCenter(){
   return pageHead('Centro documental hospitalar','Documentos e formulários da instituição.')+
-  '<section class="panel"><div class="panel-head"><div><h2>Emitir documento ou formulário</h2><p class="muted small">Seleccione o documento pretendido, preencha os dados e emita.</p></div><span class="status">Catálogo institucional</span></div><div class="form-grid"><div class="field"><label>DEPARTAMENTO / CATEGORIA</label><select id="docCenterCategory"><option value="">Todos os disponíveis</option></select></div><div class="field"><label>MODELO DOCUMENTAL</label><select id="docCenterTemplate"><option value="">A carregar modelos autorizados…</option></select></div></div><div id="docCenterTemplateInfo" class="notice">Seleccione um documento para continuar.</div><form id="docCenterIssueForm" class="hidden"><div class="form-grid"><div class="field"><label>PACIENTE (quando aplicável)</label><div class="toolbar"><input id="docCenterPatientSearch" placeholder="Nome, número interno, telefone ou BI"><button class="btn btn-outline" type="button" id="docCenterSearchPatient">Pesquisar</button></div><div id="docCenterPatientResults"></div><div id="docCenterPatientSelected" class="notice hidden"></div><input id="docCenterPatientId" type="hidden"></div><div class="field"><label>TÍTULO / ASSUNTO</label><input id="docCenterTitle" maxlength="180" required></div><div class="field wide"><label>OBSERVAÇÕES GERAIS</label><textarea id="docCenterNotes" rows="2"></textarea></div></div><div id="docCenterDynamicFields" class="form-grid"></div><div class="toolbar"><button class="btn btn-outline" type="button" id="docCenterPreview">Pré-visualizar</button><button class="btn btn-primary" type="submit" id="docCenterIssue">Emitir e arquivar</button><span id="docCenterFeedback" class="small muted"></span></div></form></section>'+
+  '<section class="panel"><div class="panel-head"><div><h2>Emitir documento ou formulário</h2><p class="muted small">Seleccione o documento pretendido, preencha os dados e emita.</p></div><span class="status">Catálogo institucional</span></div><div class="form-grid"><div class="field"><label>DEPARTAMENTO / CATEGORIA</label><select id="docCenterCategory"><option value="">Todos os disponíveis</option></select></div><div class="field"><label>MODELO DOCUMENTAL</label><select id="docCenterTemplate"><option value="">A carregar modelos autorizados…</option></select></div></div><div id="docCenterTemplateInfo" class="notice">Seleccione um documento para continuar.</div><form id="docCenterIssueForm" class="hidden"><div class="form-grid"><div class="field"><label>PACIENTE (quando aplicável)</label><div class="toolbar"><input id="docCenterPatientSearch" placeholder="Nome, número interno, telefone ou BI"><button class="btn btn-outline" type="button" id="docCenterSearchPatient">Pesquisar</button></div><div id="docCenterPatientResults"></div><div id="docCenterPatientSelected" class="notice hidden"></div><input id="docCenterPatientId" type="hidden"></div><div class="field"><label>TÍTULO / ASSUNTO</label><input id="docCenterTitle" maxlength="180" required></div><div class="field wide"><label>OBSERVAÇÕES GERAIS</label><textarea id="docCenterNotes" rows="2"></textarea></div></div><div id="docCenterDynamicFields" class="form-grid"></div><div class="toolbar"><button class="btn btn-outline" type="button" id="docCenterSaveDraft">Guardar rascunho</button><button class="btn btn-outline" type="button" id="docCenterPreview">Pré-visualizar</button><button class="btn btn-primary" type="submit" id="docCenterIssue">Emitir e arquivar</button><span id="docCenterFeedback" class="small muted"></span></div></form></section><section class="panel"><div class="panel-head"><div><h2>Rascunhos guardados</h2><p class="muted small">Documentos ainda não emitidos, associados ao utilizador e à instituição.</p></div><button class="btn btn-outline small" id="docCenterDraftRefresh" type="button">Actualizar rascunhos</button></div><div id="docCenterDrafts"><div class="empty">A carregar rascunhos…</div></div></section>'+
   '<section class="panel"><div class="panel-head"><div><h2>Arquivo documental autorizado</h2><p class="muted small">Consulte os documentos emitidos pela instituição.</p></div><button class="btn btn-outline small" id="docCenterRefresh" type="button">Actualizar arquivo</button></div><div id="docCenterArchive"><div class="empty">A carregar arquivo…</div></div></section>'+
   '<section class="panel"><h2>Departamentos abrangidos pelo catálogo</h2><div class="form-grid"><div><b>Recepção e admissão</b><p class="small muted">Cadastros, comprovativos, declarações administrativas e encaminhamentos.</p></div><div><b>Clínica, urgência e enfermagem</b><p class="small muted">Consultas, triagem, observação, prescrições, evolução e cuidados.</p></div><div><b>Internamento e cirurgia</b><p class="small muted">Admissão, transferências, consentimentos, cirurgia e alta.</p></div><div><b>Diagnóstico, laboratório e farmácia</b><p class="small muted">Requisições, amostras, resultados, dispensa e devoluções.</p></div><div><b>Psicologia, maternidade e pediatria</b><p class="small muted">Avaliações, planos, sessões, pré-natal, parto e vacinação.</p></div><div><b>Financeiro, administração e qualidade</b><p class="small muted">Modelos financeiros, gestão, RH, incidentes, reclamações e auditoria.</p></div></div><div class="notice warn">Facturas, facturas-recibo, recibos fiscais e notas de crédito/débito permanecem desactivados até a instituição configurar séries fiscais e permissões financeiras. A emissão visual, por si só, não certifica conformidade AGT.</div></section>';
  }
@@ -1362,7 +1378,7 @@ async function loadReceptionDocuments(){
    const rows=await publicCall('api_get_available_document_templates',{p_organization_id:org()});documentCenterTemplates=Array.isArray(rows)?rows:[];
    const categories=[...new Set(documentCenterTemplates.map(t=>t.template_config?.module_key||t.category))];
    cat.innerHTML='<option value="">Todos os disponíveis</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(({reception:'Recepção',clinical:'Processo clínico',nursing:'Enfermagem',inpatient:'Internamento',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia',surgery:'Bloco operatório',maternity:'Maternidade',psychology:'Psicologia',finance:'Financeiro',administration:'Administração',quality:'Qualidade'})[x]||x)+'</option>').join('');
-   renderDocumentCenterTemplateOptions();await loadDocumentCenterArchive();
+   renderDocumentCenterTemplateOptions();await Promise.all([loadDocumentCenterArchive(),loadDocumentCenterDrafts()]);
   }catch(err){sel.innerHTML='<option value="">Sem acesso ao catálogo</option>';toast(err.message||'Falha ao carregar catálogo documental','error')}
  }
  function renderDocumentCenterTemplateOptions(){
@@ -1393,6 +1409,47 @@ async function loadReceptionDocuments(){
    host.querySelectorAll('[data-doc-center-patient]').forEach(b=>b.addEventListener('click',()=>{documentCenterPatient={id:b.dataset.docCenterPatient,name:b.dataset.name,number:b.dataset.number};$('docCenterPatientId').value=documentCenterPatient.id;$('docCenterPatientSelected').textContent='Paciente: '+documentCenterPatient.name+' · '+documentCenterPatient.number;$('docCenterPatientSelected').classList.remove('hidden');}));
   }catch(err){host.innerHTML='<div class="notice error">'+esc(err.message||'Falha na pesquisa.')+'</div>'}
  }
+ async function loadDocumentCenterDrafts(){
+  const host=$('docCenterDrafts');if(!host)return;host.innerHTML='<div class="empty">A consultar rascunhos…</div>';
+  try{
+   const {data,error}=await supabase.schema('documents').from('document_drafts').select('id,document_code,display_name,patient_id,content_snapshot,template_snapshot,updated_at').eq('organization_id',org()).eq('draft_status','draft').order('updated_at',{ascending:false}).limit(50);
+   if(error)throw error;documentCenterDraftRows=data||[];
+   host.innerHTML=documentCenterDraftRows.length?'<div class="table-wrap"><table><thead><tr><th>Actualizado</th><th>Documento</th><th>Paciente</th><th></th></tr></thead><tbody>'+documentCenterDraftRows.map(x=>'<tr><td>'+esc(new Date(x.updated_at).toLocaleString('pt-AO'))+'</td><td>'+esc(x.display_name)+'</td><td>'+esc(x.content_snapshot?.patient_name||'—')+'</td><td><button class="btn btn-outline small" type="button" data-doc-draft-open="'+esc(x.id)+'">Abrir</button> <button class="btn btn-danger small" type="button" data-doc-draft-delete="'+esc(x.id)+'">Eliminar</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem rascunhos guardados.</div>';
+   host.querySelectorAll('[data-doc-draft-open]').forEach(b=>b.addEventListener('click',()=>openDocumentCenterDraft(b.dataset.docDraftOpen)));
+   host.querySelectorAll('[data-doc-draft-delete]').forEach(b=>b.addEventListener('click',()=>deleteDocumentCenterDraft(b.dataset.docDraftDelete)));
+  }catch(err){host.innerHTML='<div class="notice warn">'+esc(err.message||'Não foi possível carregar rascunhos.')+'</div>'}
+ }
+ async function saveDocumentCenterDraft(){
+  try{
+   const {t,content}=documentCenterPayload(),snapshot={document_name:t.display_name,content},templateSnapshot={template_config:t.template_config||{},paper_size:t.paper_size||'A4',orientation:t.orientation||'portrait'};
+   const payload={organization_id:org(),document_code:t.document_code,display_name:t.display_name,template_id:t.id||null,patient_id:documentCenterPatient?.id||null,content_snapshot:snapshot,template_snapshot:templateSnapshot,updated_by:currentUser.id};
+   let result;
+   if(documentCenterDraftId)result=await supabase.schema('documents').from('document_drafts').update(payload).eq('id',documentCenterDraftId).eq('organization_id',org()).select('id').single();
+   else result=await supabase.schema('documents').from('document_drafts').insert({...payload,created_by:currentUser.id}).select('id').single();
+   if(result.error)throw result.error;documentCenterDraftId=result.data.id;$('docCenterFeedback').textContent='Rascunho guardado.';toast('Rascunho guardado com sucesso.');await loadDocumentCenterDrafts();
+  }catch(err){$('docCenterFeedback').textContent=err.message||'Falha ao guardar rascunho.';toast(err.message||'Falha ao guardar rascunho.','error')}
+ }
+ async function openDocumentCenterDraft(id){
+  const draft=documentCenterDraftRows.find(x=>x.id===id);if(!draft)return;
+  const template=documentCenterTemplates.find(x=>x.document_code===draft.document_code);if(!template){toast('O modelo deste rascunho já não está disponível.','error');return;}
+  documentCenterDraftId=draft.id;$('docCenterTemplate').value=draft.document_code;renderDocumentCenterFields();
+  const content=draft.content_snapshot?.content||draft.content_snapshot||{};
+  $('docCenterTitle').value=content.document_title||draft.display_name;$('docCenterNotes').value=content.notes||'';
+  if(draft.patient_id){documentCenterPatient={id:draft.patient_id,name:content.patient_name||'',number:content.patient_number||''};$('docCenterPatientId').value=draft.patient_id;$('docCenterPatientSelected').textContent='Paciente: '+(documentCenterPatient.name||'Associado')+' · '+documentCenterPatient.number;$('docCenterPatientSelected').classList.remove('hidden');}
+  else{documentCenterPatient=null;$('docCenterPatientId').value='';$('docCenterPatientSelected').classList.add('hidden');}
+  Object.entries(content.form_fields||{}).forEach(([key,value])=>{const el=document.querySelector('#docCenterDynamicFields [data-doc-field="'+CSS.escape(key)+'"]');if(el)el.value=value??'';});
+  $('docCenterIssueForm').scrollIntoView({behavior:'smooth',block:'start'});$('docCenterFeedback').textContent='Rascunho aberto para continuar a edição.';
+ }
+ async function deleteDocumentCenterDraft(id){
+  if(!confirm('Eliminar este rascunho? Esta acção não afecta documentos emitidos.'))return;
+  try{const {error}=await supabase.schema('documents').from('document_drafts').delete().eq('id',id).eq('organization_id',org());if(error)throw error;if(documentCenterDraftId===id)documentCenterDraftId=null;toast('Rascunho eliminado.');await loadDocumentCenterDrafts();}
+  catch(err){toast(err.message||'Não foi possível eliminar o rascunho.','error')}
+ }
+ async function openArchivedDocumentPdf(id){
+  try{const rows=await publicCall('api_get_issued_document_pdf',{p_organization_id:org(),p_document_id:id}),meta=Array.isArray(rows)?rows[0]:rows;if(!meta?.pdf_storage_path)throw new Error('PDF ainda não arquivado. Gere-o através de Descarregar PDF.');
+   const {data,error}=await supabase.storage.from('hospital-documents').createSignedUrl(meta.pdf_storage_path,300);if(error)throw error;window.open(data.signedUrl,'_blank','noopener');
+  }catch(err){toast(err.message||'Não foi possível abrir o PDF arquivado.','error')}
+ }
  function documentCenterPayload(){
   const code=$('docCenterTemplate').value,t=documentCenterTemplates.find(x=>x.document_code===code);if(!t)throw new Error('Seleccione um modelo.');
   const cfg=t.template_config||{};if(cfg.patient_required&&!documentCenterPatient)throw new Error('Este documento exige associar um paciente.');
@@ -1408,14 +1465,15 @@ async function loadReceptionDocuments(){
  async function submitDocumentCenter(e){
   e.preventDefault();const btn=$('docCenterIssue');btn.disabled=true;
   try{const {t,content}=documentCenterPayload();const result=await publicCall('api_issue_document',{p_organization_id:org(),p_document_code:t.document_code,p_patient_id:documentCenterPatient?.id||null,p_related_resource_type:t.template_config?.module_key||t.category,p_related_resource_id:null,p_content:content});
-   $('docCenterFeedback').textContent='Emitido: '+result.document_number;toast('Documento emitido e arquivado.');await printIssuedDocument(result);$('docCenterIssueForm').reset();documentCenterPatient=null;$('docCenterPatientId').value='';$('docCenterPatientSelected').classList.add('hidden');renderDocumentCenterFields();await loadDocumentCenterArchive();
+   $('docCenterFeedback').textContent='Emitido: '+result.document_number;toast('Documento emitido e arquivado.');if(documentCenterDraftId){await supabase.schema('documents').from('document_drafts').delete().eq('id',documentCenterDraftId).eq('organization_id',org());documentCenterDraftId=null;}await printIssuedDocument(result);$('docCenterIssueForm').reset();documentCenterPatient=null;$('docCenterPatientId').value='';$('docCenterPatientSelected').classList.add('hidden');renderDocumentCenterFields();await Promise.all([loadDocumentCenterArchive(),loadDocumentCenterDrafts()]);
   }catch(err){$('docCenterFeedback').textContent=err.message||'Falha na emissão.';toast(err.message||'Falha na emissão documental.','error')}finally{btn.disabled=false}
  }
  async function loadDocumentCenterArchive(){
   const host=$('docCenterArchive');if(!host)return;host.innerHTML='<div class="empty">A consultar arquivo…</div>';
   try{const from=new Date(Date.now()-90*86400000).toISOString(),to=new Date(Date.now()+86400000).toISOString();documentCenterRows=await publicCall('api_list_accessible_issued_documents',{p_organization_id:org(),p_from:from,p_to:to,p_limit:300});
-   host.innerHTML=documentCenterRows.length?'<div class="table-wrap"><table><thead><tr><th>Emissão</th><th>Documento</th><th>Número</th><th>Estado</th><th></th></tr></thead><tbody>'+documentCenterRows.map(d=>'<tr><td>'+esc(new Date(d.issued_at).toLocaleString('pt-AO'))+'</td><td>'+esc(d.document_code)+'</td><td><b>'+esc(d.document_number)+'</b></td><td>'+esc(d.document_status)+'</td><td><button class="btn btn-outline small" type="button" data-doc-center-print="'+esc(d.id)+'">Abrir / PDF</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem documentos acessíveis neste período.</div>';
+   host.innerHTML=documentCenterRows.length?'<div class="table-wrap"><table><thead><tr><th>Emissão</th><th>Documento</th><th>Número</th><th>Estado</th><th></th></tr></thead><tbody>'+documentCenterRows.map(d=>'<tr><td>'+esc(new Date(d.issued_at).toLocaleString('pt-AO'))+'</td><td>'+esc(d.document_code)+'</td><td><b>'+esc(d.document_number)+'</b></td><td>'+esc(d.document_status)+'</td><td><button class="btn btn-outline small" type="button" data-doc-center-print="'+esc(d.id)+'">Abrir / PDF</button> <button class="btn btn-outline small" type="button" data-doc-center-pdf="'+esc(d.id)+'">PDF arquivado</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem documentos acessíveis neste período.</div>';
    host.querySelectorAll('[data-doc-center-print]').forEach(b=>b.addEventListener('click',()=>{const d=documentCenterRows.find(x=>x.id===b.dataset.docCenterPrint);if(d)printIssuedDocument(d)}));
+   host.querySelectorAll('[data-doc-center-pdf]').forEach(b=>b.addEventListener('click',()=>openArchivedDocumentPdf(b.dataset.docCenterPdf)));
   }catch(err){host.innerHTML='<div class="notice warn">'+esc(err.message||'Não foi possível consultar o arquivo.')+'</div>'}
  }
 
@@ -2857,6 +2915,8 @@ function bindPage(){
    if($('docCenterCategory'))$('docCenterCategory').addEventListener('change',renderDocumentCenterTemplateOptions);
    if($('docCenterSearchPatient'))$('docCenterSearchPatient').addEventListener('click',searchDocumentCenterPatient);
    if($('docCenterPreview'))$('docCenterPreview').addEventListener('click',previewDocumentCenter);
+   if($('docCenterSaveDraft'))$('docCenterSaveDraft').addEventListener('click',saveDocumentCenterDraft);
+   if($('docCenterDraftRefresh'))$('docCenterDraftRefresh').addEventListener('click',loadDocumentCenterDrafts);
    if($('docCenterIssueForm'))$('docCenterIssueForm').addEventListener('submit',submitDocumentCenter);
    if($('docCenterRefresh'))$('docCenterRefresh').addEventListener('click',loadDocumentCenterArchive);
    if($('catalogFacility'))$('catalogFacility').addEventListener('change',renderInstitutionalCatalogForFacility);
