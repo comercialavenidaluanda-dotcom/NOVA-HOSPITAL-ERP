@@ -1458,7 +1458,7 @@ async function loadReceptionDocuments(){
   return pageHead('Contabilidade','Plano de contas, períodos, diários, lançamentos de dupla entrada e balancete. Os lançamentos só entram nos saldos após validação.')+
   '<div class="grid" id="accountingStats">'+stat('Contas activas','—','Plano de contas')+stat('Lançamentos em rascunho','—','Por validar')+stat('Lançamentos contabilizados','—','Movimentos confirmados')+stat('Débito / Crédito','—','Conferência contabilística')+'</div>'+
   '<div class="notice warn">O módulo começa sem movimentos fictícios. Configure o plano de contas, os períodos e os diários de acordo com o enquadramento contabilístico da instituição antes de lançar operações. A integração automática com facturas, caixa, compras e stocks será feita com regras contabilísticas aprovadas.</div>'+
-  '<section class="panel"><div class="panel-head"><div><h2>Configuração contabilística</h2><p class="muted small">Cadastre contas, períodos e diários da instituição.</p></div><button class="btn btn-outline small" type="button" id="accountingRefresh">Actualizar</button></div><div class="two-col">'+
+  '<section class="panel"><div class="panel-head"><div><h2>Configuração contabilística</h2><p class="muted small">Cadastre contas, períodos e diários da instituição.</p></div><div class="toolbar"><button class="btn btn-outline small" type="button" id="accountingRefresh">Actualizar</button><button class="btn btn-primary small" type="button" id="accountingSeedHospitalBase">Criar base hospitalar PGC</button></div></div><div class="two-col">'+
   '<form id="accountingAccountForm"><h3>Plano de contas</h3><input id="accId" type="hidden"><div class="notice">Assistente de conta: preenche automaticamente a classe e sugere a natureza a partir do código. Confirme sempre o enquadramento antes de guardar.</div><div class="form-grid"><div class="field"><label>CÓDIGO</label><input id="accCode" maxlength="30" required><button class="btn btn-outline small" type="button" id="accAutoFill">Sugerir configuração</button></div><div class="field"><label>NOME DA CONTA</label><input id="accName" maxlength="160" required></div><div class="field"><label>CLASSE (1–9)</label><input id="accClass" type="number" min="1" max="9" required></div><div class="field"><label>NATUREZA</label><select id="accNature"><option value="debit">Devedora</option><option value="credit">Credora</option></select></div><div class="field"><label>CONTA SUPERIOR (opcional)</label><select id="accParent"><option value="">Sem conta superior</option></select></div><div class="field"><label>LANÇÁVEL</label><select id="accPostable"><option value="true">Sim — conta de movimento</option><option value="false">Não — conta agregadora</option></select></div></div><div class="toolbar"><button class="btn btn-primary" type="submit" id="accSaveButton">Guardar conta</button><button class="btn btn-outline" type="button" id="accNewButton">Nova conta</button><span id="accAccountFeedback" class="small muted"></span></div></form>'+
   '<div><form id="accountingPeriodForm"><h3>Período contabilístico</h3><div class="field"><label>DESIGNAÇÃO</label><input id="accPeriodName" placeholder="Ex.: Exercício 2026" required></div><div class="form-grid"><div class="field"><label>INÍCIO</label><input id="accPeriodStart" type="date" required></div><div class="field"><label>FIM</label><input id="accPeriodEnd" type="date" required></div></div><button class="btn btn-primary" type="submit">Criar período</button></form>'+
   '<form id="accountingJournalForm" style="margin-top:22px"><h3>Diários</h3><div class="form-grid"><div class="field"><label>CÓDIGO</label><input id="accJournalCode" maxlength="20" placeholder="GER" required></div><div class="field"><label>NOME</label><input id="accJournalName" maxlength="120" placeholder="Diário Geral" required></div><div class="field wide"><label>TIPO</label><select id="accJournalType"><option value="general">Geral</option><option value="cash">Caixa</option><option value="bank">Bancos</option><option value="sales">Vendas</option><option value="purchases">Compras</option><option value="adjustment">Regularizações</option></select></div></div><button class="btn btn-primary" type="submit">Criar diário</button></form></div></div></section>'+
@@ -1521,7 +1521,72 @@ async function loadReceptionDocuments(){
  async function saveAccountingPeriod(e){e.preventDefault();try{await publicCall('api_accounting_save_period',{p_organization_id:org(),p_data:{name:$('accPeriodName').value.trim(),starts_on:$('accPeriodStart').value,ends_on:$('accPeriodEnd').value}});$('accountingPeriodForm').reset();toast('Período contabilístico criado.');await loadAccountingWorkspace();}catch(err){toast(err.message||'Não foi possível criar o período.','error');}}
  async function saveAccountingJournal(e){e.preventDefault();try{await publicCall('api_accounting_save_journal',{p_organization_id:org(),p_data:{code:$('accJournalCode').value.trim(),name:$('accJournalName').value.trim(),type:$('accJournalType').value}});$('accountingJournalForm').reset();toast('Diário criado.');await loadAccountingWorkspace();}catch(err){toast(err.message||'Não foi possível criar o diário.','error');}}
  function resetAccountingAccountForm(){const f=$('accountingAccountForm');if(f)f.reset();$('accId').value='';$('accParent').value='';$('accPostable').value='true';$('accSaveButton').textContent='Guardar conta';$('accAccountFeedback').textContent='';}
- function suggestAccountingAccount(){const raw=$('accCode').value.trim(),first=Number(raw.match(/^[1-9]/)?.[0]||0);if(!first){toast('Introduza um código iniciado por 1 a 9.','error');return;} $('accClass').value=first;if([1,2,3,4,7].includes(first))$('accNature').value='debit';else if([5,6].includes(first))$('accNature').value='credit';else toast('Classe identificada. Confirme manualmente a natureza contabilística desta classe.','error');}
+ async function seedAccountingHospitalBase(){
+  const btn=$('accountingSeedHospitalBase');if(!btn||!org())return;
+  if(!confirm('Será criado um modelo inicial de contas hospitalares baseado no PGC de Angola e os diários padrão. As contas existentes serão preservadas e os códigos já registados serão ignorados. Não serão criados saldos nem lançamentos. Continuar?'))return;
+  btn.disabled=true;const oldLabel=btn.textContent;btn.textContent='A configurar…';
+  try{
+   if(!accountingWorkspace)await loadAccountingWorkspace();
+   const existingAccounts=accountingWorkspace?.accounts||[],existingJournals=accountingWorkspace?.journals||[];
+   const ids=new Map(existingAccounts.map(a=>[a.code,a.id]));let createdAccounts=0,createdJournals=0;
+   const plan=[
+    ['11','Imobilizações corpóreas',1,'debit',null,false],
+    ['11.3','Equipamento básico hospitalar',1,'debit','11',true],
+    ['11.5','Equipamento administrativo',1,'debit','11',true],
+    ['22','Matérias-primas, subsidiárias e de consumo',2,'debit',null,false],
+    ['22.3','Materiais clínicos e de consumo',2,'debit','22',true],
+    ['26','Mercadorias',2,'debit',null,false],
+    ['26.1','Medicamentos e produtos farmacêuticos',2,'debit','26',true],
+    ['26.2','Material e consumíveis hospitalares',2,'debit','26',true],
+    ['31','Clientes',3,'debit',null,false],
+    ['31.1','Clientes correntes',3,'debit','31',false],
+    ['31.1.2','Clientes não pertencentes ao grupo',3,'debit','31.1',false],
+    ['31.1.2.1','Utentes e clientes nacionais',3,'debit','31.1.2',true],
+    ['32','Fornecedores',3,'credit',null,false],
+    ['32.1','Fornecedores correntes',3,'credit','32',false],
+    ['32.1.2','Fornecedores não pertencentes ao grupo',3,'credit','32.1',false],
+    ['32.1.2.1','Fornecedores nacionais',3,'credit','32.1.2',true],
+    ['34','Estado',3,'credit',null,false],
+    ['34.5','IVA',3,'credit','34',false],
+    ['34.5.1.3','IVA suportado — outros bens e serviços',3,'debit','34.5',true],
+    ['34.5.3.1','IVA liquidado — operações gerais',3,'credit','34.5',true],
+    ['43','Depósitos à ordem',4,'debit',null,false],
+    ['43.1','Depósitos à ordem — moeda nacional',4,'debit','43',false],
+    ['43.1.1','Banco — conta à ordem em AOA',4,'debit','43.1',true],
+    ['45','Caixa',4,'debit',null,false],
+    ['45.1','Fundo fixo',4,'debit','45',false],
+    ['45.1.1','Caixa principal — Recepção',4,'debit','45.1',true],
+    ['45.1.2','Caixa — Farmácia',4,'debit','45.1',true],
+    ['51','Capital',5,'credit',null,false],
+    ['51.1','Capital social',5,'credit','51',true],
+    ['55','Reservas legais',5,'credit',null,true],
+    ['61','Vendas',6,'credit',null,false],
+    ['61.3','Venda de mercadorias',6,'credit','61',true],
+    ['62','Prestações de serviço',6,'credit',null,false],
+    ['62.1','Serviços principais',6,'credit','62',false],
+    ['62.1.1','Serviços clínicos e hospitalares — mercado nacional',6,'credit','62.1',true],
+    ['71','Custo das existências vendidas e consumidas',7,'debit',null,false],
+    ['71.1','Custo de medicamentos e consumíveis',7,'debit','71',true],
+    ['72','Custos com o pessoal',7,'debit',null,false],
+    ['72.1','Remunerações e encargos com pessoal',7,'debit','72',true],
+    ['73','Amortizações do exercício',7,'debit',null,true],
+    ['76','Outros custos e perdas operacionais',7,'debit',null,true]
+   ];
+   for(const [code,name,cls,nature,parent,postable] of plan){
+    if(ids.has(code))continue;
+    const parentId=parent?ids.get(parent):null;if(parent&&!parentId)throw new Error('Conta superior em falta: '+parent);
+    const result=await publicCall('api_accounting_save_account',{p_organization_id:org(),p_data:{code,name,class:cls,normal_balance:nature,parent_id:parentId,postable,active:true,notes:'Modelo hospitalar inicial baseado no PGC de Angola; validar com o contabilista responsável.'}});
+    if(!result?.id)throw new Error('Não foi possível confirmar a criação da conta '+code);
+    ids.set(code,result.id);createdAccounts++;
+   }
+   const journals=[['GER','Diário Geral','general'],['CX','Diário de Caixa','cash'],['BNC','Diário de Bancos','bank'],['VEN','Diário de Vendas','sales'],['CMP','Diário de Compras','purchases'],['AJU','Diário de Regularizações','adjustment']];
+   const journalCodes=new Set(existingJournals.map(j=>j.code));
+   for(const [code,name,type] of journals){if(journalCodes.has(code))continue;await publicCall('api_accounting_save_journal',{p_organization_id:org(),p_data:{code,name,type}});createdJournals++;}
+   await loadAccountingWorkspace();toast('Modelo inicial configurado: '+createdAccounts+' contas e '+createdJournals+' diários criados.');
+  }catch(err){toast(err.message||'Não foi possível configurar o modelo contabilístico.','error');}
+  finally{btn.disabled=false;btn.textContent=oldLabel;}
+ }
+ function suggestAccountingAccount(){const raw=$('accCode').value.trim(),first=Number(raw.match(/^[1-9]/)?.[0]||0);if(!first){toast('Introduza um código iniciado por 1 a 9.','error');return;} $('accClass').value=first;if([1,2,7].includes(first))$('accNature').value='debit';else if([5,6].includes(first))$('accNature').value='credit';else toast('Esta classe pode conter contas de natureza diferente. Defina a natureza devedora ou credora conforme a conta específica do PGC.','error');}
  function editAccountingAccount(id){const a=(accountingWorkspace?.accounts||[]).find(x=>x.id===id);if(!a)return;$('accId').value=a.id;$('accCode').value=a.code;$('accName').value=a.name;$('accClass').value=a.class;$('accNature').value=a.normal_balance;$('accParent').value=a.parent_id||'';$('accPostable').value=String(a.postable);$('accSaveButton').textContent='Guardar alterações';$('accountingAccountForm').scrollIntoView({behavior:'smooth',block:'center'});}
  function createAccountingSubaccount(id){const p=(accountingWorkspace?.accounts||[]).find(x=>x.id===id);if(!p)return;resetAccountingAccountForm();const children=(accountingWorkspace?.accounts||[]).filter(a=>a.parent_id===p.id);const next=children.reduce((m,a)=>Math.max(m,Number((a.code.split('.').pop()||'').replace(/\\D/g,''))||0),0)+1;$('accCode').value=p.code+'.'+String(next).padStart(2,'0');$('accClass').value=p.class;$('accNature').value=p.normal_balance;$('accParent').value=p.id;$('accPostable').value='true';$('accName').focus();$('accountingAccountForm').scrollIntoView({behavior:'smooth',block:'center'});}
  async function disableAccountingAccount(id){const a=(accountingWorkspace?.accounts||[]).find(x=>x.id===id);if(!a)return;if(!confirm('Desactivar a conta '+a.code+' · '+a.name+'? A conta não será apagada e deixará de estar disponível para novos lançamentos.'))return;try{await publicCall('api_accounting_save_account',{p_organization_id:org(),p_data:{id:a.id,code:a.code,name:a.name,class:Number(a.class),normal_balance:a.normal_balance,parent_id:a.parent_id||null,postable:Boolean(a.postable),active:false}});toast('Conta desactivada.');await loadAccountingWorkspace();}catch(err){toast(err.message||'Não foi possível desactivar a conta.','error');}}
@@ -2937,6 +3002,7 @@ function bindPage(){
   if($('accAutoFill'))$('accAutoFill').addEventListener('click',suggestAccountingAccount);
   if($('accNewButton'))$('accNewButton').addEventListener('click',resetAccountingAccountForm);
   if($('accountingRefresh'))$('accountingRefresh').addEventListener('click',loadAccountingWorkspace);
+  if($('accountingSeedHospitalBase'))$('accountingSeedHospitalBase').addEventListener('click',seedAccountingHospitalBase);
   if($('financeOpenCash'))$('financeOpenCash').addEventListener('click',openFinanceCash);
   if($('financeReceivePayment'))$('financeReceivePayment').addEventListener('click',receiveFinancePayment);
   if($('financeCashOut'))$('financeCashOut').addEventListener('click',recordFinanceCashOut);
