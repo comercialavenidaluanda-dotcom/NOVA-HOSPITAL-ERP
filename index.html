@@ -1328,7 +1328,9 @@ async function loadReceptionDocuments(){
   const actions=w.document.createElement('div');actions.className='document-actions';actions.style.cssText='display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding:10px 0;margin-bottom:12px;border-bottom:1px solid #dce4ed;background:#fff;position:sticky;top:0;z-index:1000';
   const downloadBtn=w.document.createElement('button');downloadBtn.type='button';downloadBtn.textContent='Descarregar PDF';downloadBtn.style.cssText='border:0;border-radius:6px;background:#173b60;color:#fff;padding:10px 14px;font-weight:700;cursor:pointer';
   const printBtn=w.document.createElement('button');printBtn.type='button';printBtn.textContent='Imprimir';printBtn.style.cssText='border:1px solid #cad6e3;border-radius:6px;background:#fff;color:#173b60;padding:10px 14px;font-weight:700;cursor:pointer';
-  const actionStatus=w.document.createElement('span');actionStatus.style.cssText='font:11px Arial,sans-serif;color:#526579;flex-basis:100%;text-align:right';actions.append(downloadBtn,printBtn,actionStatus);w.document.body.insertBefore(actions,w.document.body.firstChild);
+  const saveDraftBtn=w.document.createElement('button');saveDraftBtn.type='button';saveDraftBtn.textContent=d.draft_id?'Actualizar rascunho':'Guardar rascunho';saveDraftBtn.style.cssText='border:1px solid #cad6e3;border-radius:6px;background:#fff;color:#173b60;padding:10px 14px;font-weight:700;cursor:pointer';
+  if(d.id)saveDraftBtn.style.display='none';
+  const actionStatus=w.document.createElement('span');actionStatus.style.cssText='font:11px Arial,sans-serif;color:#526579;flex-basis:100%;text-align:right';actions.append(downloadBtn,printBtn,saveDraftBtn,actionStatus);w.document.body.insertBefore(actions,w.document.body.firstChild);
   const loadLibrary=urls=>new Promise(resolve=>{let index=0;const next=()=>{if(index>=urls.length){resolve(false);return;}const script=w.document.createElement('script');script.src=urls[index++];script.onload=()=>resolve(true);script.onerror=next;w.document.head.appendChild(script);};next();});
   const pdfFileName=(String(d.document_number||d.document_code||'documento').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^_+|_+$/g,'')||'documento')+'.pdf';
   const pdfOptions={filename:pdfFileName,margin:10,image:{type:'jpeg',quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',ignoreElements:el=>el.classList?.contains('document-actions')},jsPDF:{unit:'mm',format:'a4',orientation:(snap.orientation||snap.template_config?.orientation)==='landscape'?'landscape':'portrait'},pagebreak:{mode:['css','legacy']}};
@@ -1352,6 +1354,7 @@ async function loadReceptionDocuments(){
     downloadBtn.textContent='Descarregar novamente';
    }catch(pdfError){actionStatus.textContent=(pdfError.message||'Falha ao gerar PDF')+' Pode utilizar Imprimir e escolher Guardar como PDF.';}finally{downloadBtn.disabled=false;}};
   downloadBtn.addEventListener('click',runPdfDownload);printBtn.addEventListener('click',()=>w.print());
+  saveDraftBtn.addEventListener('click',async()=>{saveDraftBtn.disabled=true;actionStatus.textContent='A guardar rascunho…';try{const saved=await saveRenderedDocumentDraft(d,snap,content,title,dateValue,inst);d.draft_id=saved.id;saveDraftBtn.textContent='Actualizar rascunho';actionStatus.textContent='Rascunho guardado com segurança.';}catch(err){actionStatus.textContent=err.message||'Não foi possível guardar o rascunho.';}finally{saveDraftBtn.disabled=false;}});
   const jobs=[];
   if(verify)jobs.push(loadLibrary(['https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js','https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js']).then(ok=>{const host=w.document.getElementById('documentQr');if(ok&&w.QRCode&&host){host.textContent='';new w.QRCode(host,{text:verify,width:116,height:116,correctLevel:w.QRCode.CorrectLevel.M});}else if(host){host.textContent='Valide em: '+verify;}}));
   jobs.push(loadLibrary(['https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js','https://unpkg.com/jsbarcode@3.11.6/dist/JsBarcode.all.min.js']).then(ok=>{if(ok&&w.JsBarcode&&w.document.getElementById('documentBarcode'))w.JsBarcode(w.document.getElementById('documentBarcode'),documentBarcode,{format:'CODE128',displayValue:false,margin:0,height:42, width:1.6});}));
@@ -1409,6 +1412,17 @@ async function loadReceptionDocuments(){
    host.querySelectorAll('[data-doc-center-patient]').forEach(b=>b.addEventListener('click',()=>{documentCenterPatient={id:b.dataset.docCenterPatient,name:b.dataset.name,number:b.dataset.number};$('docCenterPatientId').value=documentCenterPatient.id;$('docCenterPatientSelected').textContent='Paciente: '+documentCenterPatient.name+' · '+documentCenterPatient.number;$('docCenterPatientSelected').classList.remove('hidden');}));
   }catch(err){host.innerHTML='<div class="notice error">'+esc(err.message||'Falha na pesquisa.')+'</div>'}
  }
+ async function saveRenderedDocumentDraft(documentData,snapshot,content,title,dateValue,institution){
+  if(!currentUser?.id||!org())throw new Error('É necessário iniciar sessão numa instituição.');
+  const template=documentCenterTemplates.find(x=>x.document_code===documentData.document_code);
+  const storedSnapshot={document_name:title,issued_at:dateValue,institution,content,template_config:snapshot.template_config||{},paper_size:snapshot.paper_size||'A4',orientation:snapshot.orientation||'portrait'};
+  const payload={organization_id:org(),document_code:documentData.document_code||'DOCUMENTO',display_name:title||documentData.document_code||'Documento',template_id:template?.id||null,patient_id:documentData.patient_id||content.patient_id||null,related_resource_type:documentData.related_resource_type||null,related_resource_id:documentData.related_resource_id||null,content_snapshot:storedSnapshot,template_snapshot:{template_config:snapshot.template_config||{},paper_size:snapshot.paper_size||'A4',orientation:snapshot.orientation||'portrait'},updated_by:currentUser.id};
+  let result;
+  if(documentData.draft_id)result=await supabase.schema('documents').from('document_drafts').update(payload).eq('id',documentData.draft_id).eq('organization_id',org()).select('id').single();
+  else result=await supabase.schema('documents').from('document_drafts').insert({...payload,created_by:currentUser.id}).select('id').single();
+  if(result.error)throw result.error;
+  return result.data;
+ }
  async function loadDocumentCenterDrafts(){
   const host=$('docCenterDrafts');if(!host)return;host.innerHTML='<div class="empty">A consultar rascunhos…</div>';
   try{
@@ -1431,9 +1445,13 @@ async function loadReceptionDocuments(){
  }
  async function openDocumentCenterDraft(id){
   const draft=documentCenterDraftRows.find(x=>x.id===id);if(!draft)return;
-  const template=documentCenterTemplates.find(x=>x.document_code===draft.document_code);if(!template){toast('O modelo deste rascunho já não está disponível.','error');return;}
-  documentCenterDraftId=draft.id;$('docCenterTemplate').value=draft.document_code;renderDocumentCenterFields();
+  const template=documentCenterTemplates.find(x=>x.document_code===draft.document_code);
   const content=draft.content_snapshot?.content||draft.content_snapshot||{};
+  if(!template){
+   await printIssuedDocument({id:null,draft_id:draft.id,document_code:draft.document_code,document_number:'RASCUNHO — NÃO EMITIDO',document_name:draft.display_name,issued_at:draft.content_snapshot?.issued_at||draft.updated_at,content_snapshot:draft.content_snapshot});
+   return;
+  }
+  documentCenterDraftId=draft.id;$('docCenterTemplate').value=draft.document_code;renderDocumentCenterFields();
   $('docCenterTitle').value=content.document_title||draft.display_name;$('docCenterNotes').value=content.notes||'';
   if(draft.patient_id){documentCenterPatient={id:draft.patient_id,name:content.patient_name||'',number:content.patient_number||''};$('docCenterPatientId').value=draft.patient_id;$('docCenterPatientSelected').textContent='Paciente: '+(documentCenterPatient.name||'Associado')+' · '+documentCenterPatient.number;$('docCenterPatientSelected').classList.remove('hidden');}
   else{documentCenterPatient=null;$('docCenterPatientId').value='';$('docCenterPatientSelected').classList.add('hidden');}
