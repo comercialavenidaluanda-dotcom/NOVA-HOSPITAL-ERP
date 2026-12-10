@@ -1199,8 +1199,9 @@ async function loadReceptionDocuments(){
      const required=Boolean(parameter.required&&o.status==='in_progress'&&!canValidate);
      const name='parameter_'+code;
      let control='';
-     if(Array.isArray(parameter.allowed_values)&&parameter.allowed_values.length){
-      control='<select data-result-parameter="'+esc(code)+'" name="'+esc(name)+'" '+(required?'data-required-parameter="true"':'')+' '+(canValidate?'disabled':'')+'><option value="">Seleccione…</option>'+parameter.allowed_values.map(option=>'<option value="'+esc(option)+'" '+(String(value)===String(option)?'selected':'')+'>'+esc(option)+'</option>').join('')+'</select>';
+     if(parameter.value_type==='boolean'||(Array.isArray(parameter.allowed_values)&&parameter.allowed_values.length)){
+      const allowed=Array.isArray(parameter.allowed_values)&&parameter.allowed_values.length?parameter.allowed_values:['true','false'];
+      control='<select data-result-parameter="'+esc(code)+'" name="'+esc(name)+'" '+(required?'data-required-parameter="true"':'')+' '+(canValidate?'disabled':'')+'><option value="">Seleccione…</option>'+allowed.map(option=>{const label=parameter.value_type==='boolean'?(String(option)==='true'?'Sim':String(option)==='false'?'Não':String(option)):String(option);return '<option value="'+esc(option)+'" '+(String(value)===String(option)?'selected':'')+'>'+esc(label)+'</option>'}).join('')+'</select>';
      }else{
       const inputType=parameter.value_type==='numeric'?'number':'text';
       control='<input data-result-parameter="'+esc(code)+'" name="'+esc(name)+'" type="'+inputType+'" '+(inputType==='number'?'step="any"':'maxlength="1000"')+' value="'+esc(value)+'" '+(required?'required':'')+' '+(canValidate?'readonly':'')+' placeholder="Introduza o resultado">';
