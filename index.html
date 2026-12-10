@@ -1457,6 +1457,7 @@ async function loadReceptionDocuments(){
  function renderAccounting(){
   return pageHead('Contabilidade','Plano de contas, períodos, diários, lançamentos de dupla entrada e balancete. Os lançamentos só entram nos saldos após validação.')+
   '<div class="grid" id="accountingStats">'+stat('Contas activas','—','Plano de contas')+stat('Lançamentos em rascunho','—','Por validar')+stat('Lançamentos contabilizados','—','Movimentos confirmados')+stat('Débito / Crédito','—','Conferência contabilística')+'</div>'+
+  '<section class="panel" id="budgetExecutionPanel"><div class="panel-head"><div><h2>Orçamento e execução financeira</h2><p class="muted small">Dotações aprovadas, cabimentações, compromissos, liquidações e pagamentos · valores em Kz.</p></div><button class="btn btn-outline small" type="button" id="budgetRefresh">Actualizar orçamento</button></div><div class="grid" id="budgetStats">'+stat('Dotação revista','—','Orçamento aprovado')+stat('Por cabimentar','—','Saldo disponível')+stat('Comprometido','—','Compromissos registados')+stat('Pago','—','Execução financeira')+'</div><div id="budgetExecutionTable"><div class="empty">A carregar execução orçamental…</div></div><h3>Fundos recebidos</h3><div id="budgetFundingTable"><div class="empty">A carregar fontes de financiamento…</div></div><h3>Nova cabimentação / compromisso</h3><form id="budgetCommitmentForm" class="panel"><div class="form-grid"><div class="field"><label>RUBRICA ORÇAMENTAL</label><select id="budgetCommitmentAppropriation" required><option value="">Seleccione uma rubrica activa</option></select></div><div class="field"><label>TIPO</label><select id="budgetCommitmentType"><option value="cabimentacao">Cabimentação</option><option value="contract">Contrato</option><option value="purchase_order">Ordem de compra</option><option value="payroll">Pessoal</option><option value="other">Outro</option></select></div><div class="field"><label>VALOR (Kz)</label><input id="budgetCommitmentAmount" type="number" min="0.01" step="0.01" required></div><div class="field"><label>BENEFICIÁRIO / FORNECEDOR</label><input id="budgetCommitmentBeneficiary" maxlength="180"></div><div class="field"><label>NIF DO BENEFICIÁRIO</label><input id="budgetCommitmentTaxId" maxlength="40"></div><div class="field"><label>REFERÊNCIA DE CONTRATAÇÃO</label><input id="budgetCommitmentProcurement" maxlength="100"></div><div class="field" style="grid-column:1/-1"><label>DESCRIÇÃO / OBJECTO DA DESPESA</label><input id="budgetCommitmentDescription" maxlength="500" required></div></div><div class="toolbar"><button class="btn btn-primary" type="submit">Guardar em rascunho</button><span id="budgetCommitmentFeedback" class="small muted" aria-live="polite">A aprovação exige um segundo utilizador autorizado.</span></div></form><h3>Cabimentações e compromissos</h3><div id="budgetCommitmentsTable"><div class="empty">A carregar compromissos…</div></div><h3>Registar despesa / factura de fornecedor</h3><form id="budgetExpenditureForm" class="panel"><div class="form-grid"><div class="field"><label>CABIMENTAÇÃO APROVADA</label><select id="budgetExpenseCommitment" required><option value="">Seleccione um compromisso com saldo</option></select></div><div class="field"><label>TIPO DE DESPESA</label><select id="budgetExpenseType"><option value="goods">Bens / mercadorias</option><option value="services">Serviços</option><option value="payroll">Pessoal</option><option value="utilities">Água, energia e comunicações</option><option value="maintenance">Manutenção</option><option value="capital">Investimento / capital</option><option value="other">Outra</option></select></div><div class="field"><label>VALOR BRUTO (Kz)</label><input id="budgetExpenseAmount" type="number" min="0.01" step="0.01" required></div><div class="field"><label>DATA DA DESPESA</label><input id="budgetExpenseDate" type="date" required></div><div class="field"><label>REFERÊNCIA DO DOCUMENTO DE SUPORTE</label><input id="budgetExpenseDocument" maxlength="120" required></div><div class="field"><label>N.º DA FACTURA DO FORNECEDOR</label><input id="budgetExpenseInvoice" maxlength="120"></div><div class="field" style="grid-column:1/-1"><label>DESCRIÇÃO</label><input id="budgetExpenseDescription" maxlength="500" required></div></div><div class="toolbar"><button class="btn btn-primary" type="submit">Guardar despesa em rascunho</button><span id="budgetExpenseFeedback" class="small muted" aria-live="polite">A validação e a liquidação exigem utilizadores autorizados distintos.</span></div></form><h3>Despesas e liquidações</h3><div id="budgetExpendituresTable"><div class="empty">A carregar despesas…</div></div><h3>Nova ordem de pagamento</h3><form id="budgetPaymentOrderForm" class="panel"><div class="form-grid"><div class="field"><label>DESPESA LIQUIDADA</label><select id="budgetPaymentExpenditure" required><option value="">Seleccione uma despesa liquidada</option></select></div><div class="field"><label>VALOR DA ORDEM (Kz)</label><input id="budgetPaymentAmount" type="number" min="0.01" step="0.01" required></div><div class="field"><label>MÉTODO</label><select id="budgetPaymentMethod"><option value="bank_transfer">Transferência bancária</option><option value="treasury_transfer">Transferência do Tesouro</option><option value="cheque">Cheque</option><option value="cash">Numerário</option><option value="other">Outro</option></select></div><div class="field"><label>BENEFICIÁRIO</label><input id="budgetPaymentBeneficiary" maxlength="180" required></div><div class="field"><label>CONTA / IBAN</label><input id="budgetPaymentAccount" maxlength="80"></div><div class="field"><label>BANCO</label><input id="budgetPaymentBank" maxlength="120"></div><div class="field"><label>DATA PREVISTA</label><input id="budgetPaymentDueDate" type="date"></div></div><div class="toolbar"><button class="btn btn-primary" type="submit">Guardar ordem em rascunho</button><span id="budgetPaymentFeedback" class="small muted" aria-live="polite">A autorização e confirmação exigem responsáveis distintos.</span></div></form><h3>Ordens de pagamento</h3><div id="budgetPaymentOrdersTable"><div class="empty">A carregar ordens de pagamento…</div></div><h3>Conciliação bancária</h3><p class="muted small">Registe movimentos do extracto bancário e associe débitos a ordens já marcadas como pagas. A conciliação exige correspondência exacta de valor e referência.</p><form id="bankReconciliationForm" class="panel"><div class="form-grid"><div class="field"><label>BANCO / CONTA</label><input id="bankReconAccount" maxlength="120" required></div><div class="field"><label>REFERÊNCIA DO EXTRACTO</label><input id="bankReconStatement" maxlength="120" required></div><div class="field"><label>DATA DO MOVIMENTO</label><input id="bankReconDate" type="date" required></div><div class="field"><label>DESCRIÇÃO BANCÁRIA</label><input id="bankReconDescription" maxlength="240" required></div><div class="field"><label>DÉBITO (Kz)</label><input id="bankReconDebit" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>CRÉDITO (Kz)</label><input id="bankReconCredit" type="number" min="0" step="0.01" value="0" required></div><div class="field"><label>REFERÊNCIA DA TRANSACÇÃO BANCÁRIA</label><input id="bankReconReference" maxlength="160" required></div><div class="field"><label>OBSERVAÇÕES</label><input id="bankReconNotes" maxlength="240"></div></div><div class="toolbar"><button class="btn btn-primary" type="submit">Registar movimento do extracto</button><span id="bankReconFeedback" class="small muted" aria-live="polite">Importação manual nesta fase; sem ligação directa ao banco.</span></div></form><div id="bankReconciliationTable"><div class="empty">A carregar movimentos bancários…</div></div><h3>Alterações orçamentais</h3><div id="budgetAdjustmentsTable"><div class="empty">A carregar alterações…</div></div><h3>Recebimentos de fundos</h3><div id="budgetReceiptsTable"><div class="empty">A carregar recebimentos…</div></div><p class="muted small">Consulta de leitura. A aprovação de cabimentações, liquidações e pagamentos permanece sujeita a permissões próprias e registo de auditoria. Os fundos recebidos são apresentados separadamente das dotações aprovadas.</p></section>'+
   '<div class="notice warn">O módulo começa sem movimentos fictícios. Configure o plano de contas, os períodos e os diários de acordo com o enquadramento contabilístico da instituição antes de lançar operações. A integração automática com facturas, caixa, compras e stocks será feita com regras contabilísticas aprovadas.</div>'+
   '<section class="panel"><div class="panel-head"><div><h2>Configuração contabilística</h2><p class="muted small">Cadastre contas, períodos e diários da instituição.</p></div><button class="btn btn-outline small" type="button" id="accountingRefresh">Actualizar</button></div><div class="two-col">'+
   '<form id="accountingAccountForm"><h3>Plano de contas</h3><input id="accId" type="hidden"><div class="notice">Assistente de conta: preenche automaticamente a classe e sugere a natureza a partir do código. Confirme sempre o enquadramento antes de guardar.</div><div class="form-grid"><div class="field"><label>CÓDIGO</label><input id="accCode" maxlength="30" required><button class="btn btn-outline small" type="button" id="accAutoFill">Sugerir configuração</button></div><div class="field"><label>NOME DA CONTA</label><input id="accName" maxlength="160" required></div><div class="field"><label>CLASSE (1–9)</label><input id="accClass" type="number" min="1" max="9" required></div><div class="field"><label>NATUREZA</label><select id="accNature"><option value="debit">Devedora</option><option value="credit">Credora</option></select></div><div class="field"><label>CONTA SUPERIOR (opcional)</label><select id="accParent"><option value="">Sem conta superior</option></select></div><div class="field"><label>LANÇÁVEL</label><select id="accPostable"><option value="true">Sim — conta de movimento</option><option value="false">Não — conta agregadora</option></select></div></div><div class="toolbar"><button class="btn btn-primary" type="submit" id="accSaveButton">Guardar conta</button><button class="btn btn-outline" type="button" id="accNewButton">Nova conta</button><span id="accAccountFeedback" class="small muted"></span></div></form>'+
@@ -1464,15 +1465,189 @@ async function loadReceptionDocuments(){
   '<form id="accountingJournalForm" style="margin-top:22px"><h3>Diários</h3><div class="form-grid"><div class="field"><label>CÓDIGO</label><input id="accJournalCode" maxlength="20" placeholder="GER" required></div><div class="field"><label>NOME</label><input id="accJournalName" maxlength="120" placeholder="Diário Geral" required></div><div class="field wide"><label>TIPO</label><select id="accJournalType"><option value="general">Geral</option><option value="cash">Caixa</option><option value="bank">Bancos</option><option value="sales">Vendas</option><option value="purchases">Compras</option><option value="adjustment">Regularizações</option></select></div></div><button class="btn btn-primary" type="submit">Criar diário</button></form></div></div></section>'+
   '<section class="panel"><h2>Contas registadas</h2><div id="accountingAccounts"><div class="empty">A carregar plano de contas…</div></div></section>'+
   '<section class="panel"><h2>Períodos e diários</h2><div class="two-col"><div id="accountingPeriods"></div><div id="accountingJournals"></div></div></section>'+
+  '<section class="panel"><h2>Integração contabilística das operações</h2><p class="muted small">Configure as contas e o diário de cada operação. A geração cria apenas rascunhos equilibrados; a contabilização continua sujeita a validação.</p><div class="two-col"><div class="panel"><h3>Despesa liquidada</h3><div class="field"><label>CONTA A DÉBITO — GASTOS</label><select id="mapExpenseDebit"><option value="">Seleccione conta</option></select></div><div class="field"><label>CONTA A CRÉDITO — FORNECEDORES / OBRIGAÇÕES</label><select id="mapExpenseCredit"><option value="">Seleccione conta</option></select></div><div class="field"><label>DIÁRIO</label><select id="mapExpenseJournal"><option value="">Seleccione diário</option></select></div><button class="btn btn-outline" type="button" data-save-accounting-map="expenditure_liquidation">Guardar mapa de despesas</button><p id="mapExpenseStatus" class="small muted"></p></div><div class="panel"><h3>Pagamento conciliado</h3><div class="field"><label>CONTA A DÉBITO — FORNECEDORES / OBRIGAÇÕES</label><select id="mapPaymentDebit"><option value="">Seleccione conta</option></select></div><div class="field"><label>CONTA A CRÉDITO — BANCO</label><select id="mapPaymentCredit"><option value="">Seleccione conta</option></select></div><div class="field"><label>DIÁRIO</label><select id="mapPaymentJournal"><option value="">Seleccione diário</option></select></div><button class="btn btn-outline" type="button" data-save-accounting-map="payment_settlement">Guardar mapa de pagamentos</button><p id="mapPaymentStatus" class="small muted"></p></div></div><div class="notice">Os códigos de contas não são pré-preenchidos: cada instituição deve aprovar o seu plano de contas e os respectivos mapas antes de gerar lançamentos.</div></section>'+
   '<section class="panel"><h2>Novo lançamento contabilístico</h2><p class="muted small">Cada lançamento deve estar equilibrado: total a débito igual ao total a crédito. Os lançamentos contabilizados não podem ser editados directamente.</p><form id="accountingEntryForm"><div class="form-grid"><div class="field"><label>PERÍODO</label><select id="accEntryPeriod" required><option value="">Seleccione</option></select></div><div class="field"><label>DIÁRIO</label><select id="accEntryJournal" required><option value="">Seleccione</option></select></div><div class="field"><label>DATA</label><input id="accEntryDate" type="date" required></div><div class="field"><label>DESCRIÇÃO</label><input id="accEntryDescription" maxlength="240" required></div></div><div id="accountingEntryLines"></div><div class="toolbar"><button class="btn btn-outline" type="button" id="accountingAddLine">Adicionar linha</button><button class="btn btn-primary" type="submit">Guardar lançamento em rascunho</button></div><div id="accountingEntryFeedback" class="small muted"></div></form></section>'+
   '<section class="panel"><h2>Balancete de verificação</h2><p class="muted small">Apresenta apenas movimentos contabilizados.</p><div id="accountingTrialBalance"><div class="empty">A carregar balancete…</div></div></section>'+
   '<section class="panel"><h2>Diário de lançamentos</h2><div id="accountingEntries"><div class="empty">A carregar lançamentos…</div></div></section>'+
   '<section class="panel"><div class="panel-head"><div><h2>Preparação SAF-T AO 1.01_01 · Contabilidade</h2><p class="muted small">Pré-validação segundo a estrutura do Decreto Executivo n.º 317/20: cabeçalho, plano de contas e movimentos contabilísticos.</p></div><span class="status warn">Pré-validação</span></div><div class="form-grid"><div class="field"><label>DATA INICIAL</label><input id="saftAccStart" type="date" value="2026-01-01" required></div><div class="field"><label>DATA FINAL</label><input id="saftAccEnd" type="date" value="2026-12-31" required></div></div><div class="toolbar"><button class="btn btn-primary" type="button" id="saftAccPreflightBtn">Executar pré-validação SAF-T</button><span class="small muted">Não gera ficheiro nem comunica com a AGT.</span></div><div id="saftAccPreflightResult" class="notice" aria-live="polite">Seleccione o período e execute a pré-validação para identificar dados em falta.</div></section>';
  }
+ async function submitBudgetCommitmentForm(e){
+  e.preventDefault();
+  const feedback=$('budgetCommitmentFeedback');
+  try{
+   const result=await publicCall('api_budget_commitment_workflow',{
+    p_action:'create_draft',p_organization_id:org(),p_appropriation_id:$('budgetCommitmentAppropriation').value,
+    p_commitment_type:$('budgetCommitmentType').value,p_amount:Number($('budgetCommitmentAmount').value),
+    p_beneficiary_name:$('budgetCommitmentBeneficiary').value.trim()||null,
+    p_beneficiary_tax_id:$('budgetCommitmentTaxId').value.trim()||null,
+    p_procurement_reference:$('budgetCommitmentProcurement').value.trim()||null,
+    p_description:$('budgetCommitmentDescription').value.trim()
+   });
+   if(feedback)feedback.textContent='Rascunho criado: '+(result.commitment?.commitment_number||'');
+   $('budgetCommitmentForm').reset();
+   await loadBudgetExecutionPanel();
+   toast('Cabimentação guardada em rascunho.');
+  }catch(err){if(feedback)feedback.textContent=err.message||'Não foi possível guardar.';toast(err.message||'Falha ao criar cabimentação.','error');}
+ }
+ async function runBudgetCommitmentAction(action,id){
+  try{
+   await publicCall('api_budget_commitment_workflow',{p_action:action,p_organization_id:org(),p_commitment_id:id});
+   toast(action==='approve'?'Cabimentação aprovada e saldo reservado.':'Compromisso submetido para aprovação.');
+   await loadBudgetExecutionPanel();
+  }catch(err){toast(err.message||'Não foi possível actualizar o compromisso.','error');}
+ }
+ function bindBudgetCommitmentActions(workspace){
+  const form=$('budgetCommitmentForm');
+  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',submitBudgetCommitmentForm);}
+  document.querySelectorAll('[data-budget-submit]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>runBudgetCommitmentAction('submit',b.dataset.budgetSubmit));}});
+  document.querySelectorAll('[data-budget-approve]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>runBudgetCommitmentAction('approve',b.dataset.budgetApprove));}});
+  const canManage=!!(workspace.permissions?.can_manage||workspace.permissions?.can_approve);
+  if(form){form.querySelectorAll('input,select,button').forEach(el=>el.disabled=!canManage);}
+ }
+ async function submitBudgetExpenditureForm(e){
+  e.preventDefault();const feedback=$('budgetExpenseFeedback');
+  try{
+   const result=await publicCall('api_budget_expenditure_workflow',{
+    p_action:'create_draft',p_organization_id:org(),p_commitment_id:$('budgetExpenseCommitment').value,
+    p_expenditure_type:$('budgetExpenseType').value,p_gross_amount:Number($('budgetExpenseAmount').value),
+    p_expenditure_date:$('budgetExpenseDate').value,p_document_reference:$('budgetExpenseDocument').value.trim(),
+    p_supplier_invoice_reference:$('budgetExpenseInvoice').value.trim()||null,p_description:$('budgetExpenseDescription').value.trim()
+   });
+   if(feedback)feedback.textContent='Despesa registada: '+(result.expenditure?.expenditure_number||'');
+   $('budgetExpenditureForm').reset();await loadBudgetExecutionPanel();toast('Despesa guardada em rascunho.');
+  }catch(err){if(feedback)feedback.textContent=err.message||'Não foi possível registar a despesa.';toast(err.message||'Falha ao registar despesa.','error');}
+ }
+ async function runBudgetExpenditureAction(action,id){
+  try{
+   const reason=action==='reject'?prompt('Indique o motivo da rejeição:'):null;
+   if(action==='reject'&&!reason)return;
+   await publicCall('api_budget_expenditure_workflow',{p_action:action,p_organization_id:org(),p_expenditure_id:id,p_reason:reason});
+   toast(({submit:'Despesa submetida para conferência.',verify:'Documentação validada.',liquidate:'Despesa liquidada. Pagamento ainda não executado.',reject:'Despesa rejeitada.'})[action]||'Estado actualizado.');
+   await loadBudgetExecutionPanel();
+  }catch(err){toast(err.message||'Não foi possível actualizar a despesa.','error');}
+ }
+ function bindBudgetExpenditureActions(workspace){
+  const form=$('budgetExpenditureForm');
+  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',submitBudgetExpenditureForm);}
+  document.querySelectorAll('[data-exp-action]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>runBudgetExpenditureAction(b.dataset.expAction,b.dataset.expId));}});
+  const canManage=!!workspace.permissions?.can_manage;
+  if(form)form.querySelectorAll('input,select,button').forEach(el=>el.disabled=!canManage);
+ }
+ async function submitBudgetPaymentOrderForm(e){
+  e.preventDefault();const feedback=$('budgetPaymentFeedback');
+  try{
+   const result=await publicCall('api_budget_payment_order_workflow',{
+    p_action:'create_draft',p_organization_id:org(),p_expenditure_id:$('budgetPaymentExpenditure').value,
+    p_amount:Number($('budgetPaymentAmount').value),p_payment_method:$('budgetPaymentMethod').value,
+    p_beneficiary_name:$('budgetPaymentBeneficiary').value.trim(),p_beneficiary_account:$('budgetPaymentAccount').value.trim()||null,
+    p_bank_name:$('budgetPaymentBank').value.trim()||null,p_due_date:$('budgetPaymentDueDate').value||null
+   });
+   if(feedback)feedback.textContent='Ordem criada: '+(result.payment_order?.payment_order_number||'');
+   $('budgetPaymentOrderForm').reset();await loadBudgetExecutionPanel();toast('Ordem de pagamento guardada em rascunho.');
+  }catch(err){if(feedback)feedback.textContent=err.message||'Não foi possível criar a ordem.';toast(err.message||'Falha ao criar ordem.','error');}
+ }
+ async function runBudgetPaymentOrderAction(action,id){
+  try{
+   const reason=action==='reject'?prompt('Indique o motivo da rejeição:'):null;
+   if(action==='reject'&&!reason)return;
+   const reference=action==='mark_paid'?prompt('Indique a referência do comprovativo bancário ou do Tesouro:'):null;
+   if(action==='mark_paid'&&!reference)return;
+   await publicCall('api_budget_payment_order_workflow',{p_action:action,p_organization_id:org(),p_payment_order_id:id,p_reason:reason,p_payment_reference:reference});
+   toast(({submit:'Ordem submetida.',authorize:'Ordem autorizada; aguarda confirmação de pagamento.',mark_paid:'Pagamento registado com comprovativo.',reject:'Ordem rejeitada.'})[action]||'Estado actualizado.');
+   await loadBudgetExecutionPanel();
+  }catch(err){toast(err.message||'Não foi possível actualizar a ordem.','error');}
+ }
+ function bindBudgetPaymentOrderActions(workspace){
+  const form=$('budgetPaymentOrderForm');
+  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',submitBudgetPaymentOrderForm);}
+  document.querySelectorAll('[data-pay-action]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>runBudgetPaymentOrderAction(b.dataset.payAction,b.dataset.payId));}});
+  if(form)form.querySelectorAll('input,select,button').forEach(el=>el.disabled=!workspace.permissions?.can_manage);
+ }
+ async function submitBankReconciliationForm(e){
+  e.preventDefault();const feedback=$('bankReconFeedback');
+  try{
+   const debit=Number($('bankReconDebit').value||0),credit=Number($('bankReconCredit').value||0);
+   await publicCall('api_bank_reconciliation_workflow',{p_action:'import_line',p_organization_id:org(),p_bank_account_label:$('bankReconAccount').value.trim(),p_statement_reference:$('bankReconStatement').value.trim(),p_transaction_date:$('bankReconDate').value,p_description:$('bankReconDescription').value.trim(),p_debit_amount:debit,p_credit_amount:credit,p_bank_transaction_reference:$('bankReconReference').value.trim(),p_notes:$('bankReconNotes').value.trim()||null});
+   if(feedback)feedback.textContent='Movimento importado para conciliação.';
+   $('bankReconciliationForm').reset();$('bankReconDebit').value='0';$('bankReconCredit').value='0';await loadBudgetExecutionPanel();toast('Movimento bancário registado.');
+  }catch(err){if(feedback)feedback.textContent=err.message||'Não foi possível registar o movimento.';toast(err.message||'Falha na importação.','error');}
+ }
+ async function runBankReconciliationAction(action,lineId,button){
+  try{
+   if(action==='match'){
+    const select=button.parentElement.querySelector('[data-bank-order]');
+    if(!select?.value){toast('Seleccione a ordem de pagamento.','error');return;}
+    await publicCall('api_bank_reconciliation_workflow',{p_action:'match_payment_order',p_organization_id:org(),p_line_id:lineId,p_payment_order_id:select.value});
+    toast('Movimento bancário conciliado.');
+   }else if(action==='ignore'){
+    const reason=prompt('Indique o motivo para ignorar este movimento:');if(!reason)return;
+    await publicCall('api_bank_reconciliation_workflow',{p_action:'ignore_line',p_organization_id:org(),p_line_id:lineId,p_notes:reason});
+    toast('Movimento marcado como ignorado.');
+   }
+   await loadBudgetExecutionPanel();
+  }catch(err){toast(err.message||'Não foi possível concluir a conciliação.','error');}
+ }
+ function bindBankReconciliationActions(workspace){
+  const form=$('bankReconciliationForm');
+  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',submitBankReconciliationForm);}
+  document.querySelectorAll('[data-bank-action]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>runBankReconciliationAction(b.dataset.bankAction,b.dataset.bankLine,b));}});
+  if(form)form.querySelectorAll('input,button').forEach(el=>el.disabled=!workspace.permissions?.can_manage);
+ }
+ async function saveOperationalAccountingMapping(eventType){
+  const expense=eventType==='expenditure_liquidation',prefix=expense?'mapExpense':'mapPayment',status=$(expense?'mapExpenseStatus':'mapPaymentStatus');
+  try{
+   await publicCall('api_accounting_operational_posting_workflow',{p_action:'save_mapping',p_organization_id:org(),p_event_type:eventType,p_debit_account_id:$(prefix+'Debit').value,p_credit_account_id:$(prefix+'Credit').value,p_journal_id:$(prefix+'Journal').value});
+   if(status)status.textContent='Mapa contabilístico guardado.';
+   toast('Mapa contabilístico guardado.');await loadAccountingWorkspace();
+  }catch(err){if(status)status.textContent=err.message||'Não foi possível guardar o mapa.';toast(err.message||'Falha ao guardar mapa.','error');}
+ }
+ async function generateOperationalAccountingDraft(eventType,sourceId){
+  try{
+   const r=await publicCall('api_accounting_operational_posting_workflow',{p_action:'generate_draft',p_organization_id:org(),p_event_type:eventType,p_source_id:sourceId});
+   toast(r.already_exists?'Já existe um lançamento para esta operação.':('Rascunho contabilístico criado: '+(r.entry?.id||'')));
+   await loadAccountingWorkspace();await loadBudgetExecutionPanel();
+  }catch(err){toast(err.message||'Não foi possível gerar o rascunho contabilístico.','error');}
+ }
  async function loadAccountingWorkspace(){
   const host=$('accountingAccounts');if(!host)return;
-  try{accountingWorkspace=await publicCall('api_accounting_workspace',{p_organization_id:org()});renderAccountingWorkspace();}
+  try{accountingWorkspace=await publicCall('api_accounting_workspace',{p_organization_id:org()});renderAccountingWorkspace();await loadBudgetExecutionPanel();}
   catch(err){host.innerHTML='<div class="notice error">'+esc(err.message||'Sem acesso à contabilidade')+'</div>';throw err;}
+ }
+ async function loadBudgetExecutionPanel(){
+  const table=$('budgetExecutionTable');if(!table)return;
+  try{
+   const workspace=await publicCall('api_budget_execution_workspace',{p_organization_id:org()});
+   const rows=workspace?.appropriations||[],funds=workspace?.funding_sources||[],totals=workspace?.totals||{},fmt=n=>moneyAOA(n),safe=(v)=>esc(v??'—');
+   const stats=$('budgetStats');if(stats)stats.innerHTML=stat('Dotação revista',fmt(totals.revised_amount??rows.reduce((n,r)=>n+Number(r.revised_amount||0),0)),'Orçamento aprovado')+stat('Por cabimentar',fmt(totals.available_to_reserve??rows.reduce((n,r)=>n+Number(r.unreserved_balance||0),0)),'Saldo disponível')+stat('Comprometido',fmt(totals.committed_amount??rows.reduce((n,r)=>n+Number(r.committed_amount||0),0)),'Compromissos registados')+stat('Pago',fmt(totals.paid_amount??rows.reduce((n,r)=>n+Number(r.paid_amount||0),0)),'Execução financeira');
+   table.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Exercício</th><th>Programa / rubrica</th><th>Fonte</th><th>Dotação revista</th><th>Cabimentado</th><th>Comprometido</th><th>Liquidado</th><th>Pago</th><th>Saldo livre</th><th>Execução</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+safe(r.fiscal_year)+'</td><td><strong>'+safe(r.program_code)+'</strong><br>'+safe(r.program_name||r.appropriation_description)+'</td><td>'+safe(r.source_name)+'</td><td>'+fmt(r.revised_amount)+'</td><td>'+fmt(r.reserved_amount)+'</td><td>'+fmt(r.committed_amount)+'</td><td>'+fmt(r.liquidated_amount)+'</td><td>'+fmt(r.paid_amount)+'</td><td>'+fmt(r.unreserved_balance)+'</td><td>'+Number(r.execution_paid_pct||0).toFixed(2)+'%</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem dotações orçamentais registadas para esta instituição.</div>';
+   const funding=$('budgetFundingTable');if(funding)funding.innerHTML=funds.length?'<div class="table-wrap"><table><thead><tr><th>Fonte de financiamento</th><th>Tipo</th><th>Recebido confirmado</th><th>Registos confirmados</th><th>Recebimentos pendentes</th><th>Valor pendente</th></tr></thead><tbody>'+funds.map(r=>'<tr><td>'+safe(r.source_code)+' · '+safe(r.source_name)+'</td><td>'+safe(r.source_type)+'</td><td>'+fmt(r.confirmed_received_amount)+'</td><td>'+safe(r.confirmed_receipts_count)+'</td><td>'+safe(r.pending_receipts_count)+'</td><td>'+fmt(r.pending_receipt_amount)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem fontes de financiamento registadas.</div>';
+   const renderRegister=(id,items,columns,empty)=>{const host=$(id);if(!host)return;host.innerHTML=items.length?'<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+items.map(item=>'<tr>'+columns.map(c=>'<td>'+c[1](item)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">'+empty+'</div>';};
+   const commitmentRows=workspace?.commitments||[];
+   const commitmentHost=$('budgetCommitmentsTable');
+   if(commitmentHost)commitmentHost.innerHTML=commitmentRows.length?'<div class="table-wrap"><table><thead><tr><th>N.º</th><th>Tipo</th><th>Beneficiário</th><th>Descrição</th><th>Valor</th><th>Data</th><th>Estado</th><th>Acção</th></tr></thead><tbody>'+commitmentRows.map(x=>'<tr><td>'+safe(x.commitment_number)+'</td><td>'+safe(x.commitment_type)+'</td><td>'+safe(x.beneficiary_name)+'</td><td>'+safe(x.description)+'</td><td>'+fmt(x.amount)+'</td><td>'+safe(x.commitment_date)+'</td><td>'+safe(x.status)+'</td><td>'+(x.status==='draft'&&workspace.permissions?.can_manage?'<button class="btn btn-outline small" type="button" data-budget-submit="'+safe(x.id)+'">Submeter</button>':(x.status==='submitted'&&workspace.permissions?.can_approve?'<button class="btn btn-primary small" type="button" data-budget-approve="'+safe(x.id)+'" '++'>Aprovar</button>':'—'))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem cabimentações ou compromissos registados.</div>';
+   const appropriationSelect=$('budgetCommitmentAppropriation');
+   if(appropriationSelect){const activeRows=rows.filter(x=>['approved','active'].includes(x.appropriation_status));appropriationSelect.innerHTML='<option value="">Seleccione uma rubrica activa</option>'+activeRows.map(x=>'<option value="'+safe(x.appropriation_id)+'">'+safe(x.appropriation_code)+' · '+safe(x.program_name||x.appropriation_description)+' · saldo '+fmt(x.unreserved_balance)+'</option>').join('');}
+   bindBudgetCommitmentActions(workspace);
+   const expenseRows=workspace?.expenditures||[];
+   const expenseHost=$('budgetExpendituresTable');
+   if(expenseHost)expenseHost.innerHTML=expenseRows.length?'<div class="table-wrap"><table><thead><tr><th>N.º</th><th>Compromisso</th><th>Documento / factura</th><th>Descrição</th><th>Valor</th><th>Data</th><th>Estado</th><th>Acções</th></tr></thead><tbody>'+expenseRows.map(x=>'<tr><td>'+safe(x.expenditure_number)+'</td><td>'+safe((commitmentRows.find(c=>c.id===x.commitment_id)||{}).commitment_number)+'</td><td>'+safe(x.document_reference)+'<br>'+safe(x.supplier_invoice_reference)+'</td><td>'+safe(x.description)+'</td><td>'+fmt(x.gross_amount)+'</td><td>'+safe(x.expenditure_date)+'</td><td>'+safe(x.status)+'</td><td>'+(x.status==='draft'&&workspace.permissions?.can_manage?'<button class="btn btn-outline small" data-exp-action="submit" data-exp-id="'+safe(x.id)+'">Submeter</button>':(x.status==='submitted'&&workspace.permissions?.can_approve?'<button class="btn btn-outline small" data-exp-action="verify" data-exp-id="'+safe(x.id)+'">Validar</button><button class="btn btn-danger small" data-exp-action="reject" data-exp-id="'+safe(x.id)+'">Rejeitar</button>':(x.status==='verified'&&workspace.permissions?.can_approve?'<button class="btn btn-primary small" data-exp-action="liquidate" data-exp-id="'+safe(x.id)+'">Liquidar</button><button class="btn btn-danger small" data-exp-action="reject" data-exp-id="'+safe(x.id)+'">Rejeitar</button>':'—')))+(x.status==='liquidated'&&accountingWorkspace?.can_post?'<button class="btn btn-outline small" data-accounting-generate="expenditure_liquidation" data-accounting-source="'+safe(x.id)+'">Gerar rascunho contabilístico</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem despesas registadas.</div>';
+   const expenseCommitment=$('budgetExpenseCommitment');
+   if(expenseCommitment){const eligible=commitmentRows.filter(x=>['reserved','partially_liquidated'].includes(x.status));expenseCommitment.innerHTML='<option value="">Seleccione um compromisso com saldo</option>'+eligible.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.commitment_number)+' · '+safe(x.beneficiary_name||x.description)+' · '+fmt(x.amount)+'</option>').join('');}
+   bindBudgetExpenditureActions(workspace);
+   const paymentRows=workspace?.payment_orders||[];
+   const paymentHost=$('budgetPaymentOrdersTable');
+   if(paymentHost)paymentHost.innerHTML=paymentRows.length?'<div class="table-wrap"><table><thead><tr><th>Ordem</th><th>Despesa</th><th>Beneficiário</th><th>Método</th><th>Valor</th><th>Vencimento</th><th>Estado</th><th>Comprovativo</th><th>Acções</th></tr></thead><tbody>'+paymentRows.map(x=>'<tr><td>'+safe(x.payment_order_number)+'</td><td>'+safe((expenseRows.find(e=>e.id===x.expenditure_id)||{}).expenditure_number)+'</td><td>'+safe(x.beneficiary_name)+'</td><td>'+safe(x.payment_method)+'</td><td>'+fmt(x.amount)+'</td><td>'+safe(x.due_date)+'</td><td>'+safe(x.status)+'</td><td>'+safe(x.payment_reference)+'</td><td>'+(x.status==='draft'&&workspace.permissions?.can_manage?'<button class="btn btn-outline small" data-pay-action="submit" data-pay-id="'+safe(x.id)+'">Submeter</button>':(x.status==='submitted'&&workspace.permissions?.can_approve?'<button class="btn btn-outline small" data-pay-action="authorize" data-pay-id="'+safe(x.id)+'">Autorizar</button><button class="btn btn-danger small" data-pay-action="reject" data-pay-id="'+safe(x.id)+'">Rejeitar</button>':(x.status==='authorized'&&workspace.permissions?.can_pay?'<button class="btn btn-primary small" data-pay-action="mark_paid" data-pay-id="'+safe(x.id)+'">Registar pagamento</button>':'—')))+(x.status==='paid'&&accountingWorkspace?.can_post?'<button class="btn btn-outline small" data-accounting-generate="payment_settlement" data-accounting-source="'+safe(x.id)+'">Gerar rascunho contabilístico</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem ordens de pagamento.</div>';
+   const paymentExpenditure=$('budgetPaymentExpenditure');
+   if(paymentExpenditure){const eligible=expenseRows.filter(x=>['liquidated','paid'].includes(x.status));paymentExpenditure.innerHTML='<option value="">Seleccione uma despesa liquidada</option>'+eligible.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.expenditure_number)+' · '+safe(x.description)+' · '+fmt(x.gross_amount)+'</option>').join('');}
+   bindBudgetPaymentOrderActions(workspace);
+   const bankRows=workspace?.bank_reconciliation_lines||[],bankHost=$('bankReconciliationTable');
+   const paidOrders=paymentRows.filter(x=>x.status==='paid');
+   if(bankHost)bankHost.innerHTML=bankRows.length?'<div class="table-wrap"><table><thead><tr><th>Data</th><th>Banco / extracto</th><th>Descrição</th><th>Débito</th><th>Crédito</th><th>Referência</th><th>Estado</th><th>Conciliação</th></tr></thead><tbody>'+bankRows.map(x=>'<tr><td>'+safe(x.transaction_date)+'</td><td>'+safe(x.bank_account_label)+'<br>'+safe(x.statement_reference)+'</td><td>'+safe(x.description)+'</td><td>'+fmt(x.debit_amount)+'</td><td>'+fmt(x.credit_amount)+'</td><td>'+safe(x.bank_transaction_reference)+'</td><td>'+safe(x.reconciliation_status)+'</td><td>'+(x.reconciliation_status==='unmatched'&&workspace.permissions?.can_manage?'<select data-bank-order><option value="">Seleccionar ordem paga</option>'+paidOrders.map(o=>'<option value="'+safe(o.id)+'">'+safe(o.payment_order_number)+' · '+safe(o.beneficiary_name)+' · '+fmt(o.amount)+'</option>').join('')+'</select><button class="btn btn-primary small" data-bank-action="match" data-bank-line="'+safe(x.id)+'">Conciliar</button><button class="btn btn-outline small" data-bank-action="ignore" data-bank-line="'+safe(x.id)+'">Ignorar</button>':(x.matched_payment_order_id?'Ordem conciliada':'—'))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem movimentos bancários importados.</div>';
+   bindBankReconciliationActions(workspace);
+   document.querySelectorAll('[data-accounting-generate]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>generateOperationalAccountingDraft(b.dataset.accountingGenerate,b.dataset.accountingSource));}});
+   renderRegister('budgetAdjustmentsTable',workspace?.adjustments||[],[['N.º',x=>safe(x.adjustment_number)],['Tipo',x=>safe(x.adjustment_type)],['Valor',x=>fmt(x.amount)],['Justificação',x=>safe(x.justification)],['Base legal',x=>safe(x.legal_reference)],['Estado',x=>safe(x.status)]],'Ainda não existem pedidos de alteração orçamental.');
+   renderRegister('budgetReceiptsTable',workspace?.funding_receipts||[],[['Recibo',x=>safe(x.receipt_number)],['Data',x=>safe(x.receipt_date)],['Valor',x=>fmt(x.amount)],['Referência Tesouro',x=>safe(x.treasury_reference)],['Estado',x=>safe(x.status)]],'Ainda não existem recebimentos de fundos.');
+  }catch(err){table.innerHTML='<div class="notice warn">Não foi possível consultar a execução orçamental. Verifique se o perfil tem a permissão de leitura do orçamento. '+esc(err.message||'')+'</div>';const funds=$('budgetFundingTable');if(funds)funds.innerHTML='';}
  }
  function accountingLineHtml(index,accounts){
   const opts='<option value="">Seleccionar conta lançável</option>'+accounts.filter(a=>a.active&&a.postable).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('');
@@ -1485,6 +1660,15 @@ async function loadReceptionDocuments(){
   const parent=$('accParent');if(parent)parent.innerHTML='<option value="">Sem conta superior</option>'+accounts.filter(a=>!a.postable&&a.active).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('');
   const psel=$('accEntryPeriod');if(psel)psel.innerHTML='<option value="">Seleccione período aberto</option>'+periods.filter(p=>p.status==='open').map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name+' · '+p.starts_on+' a '+p.ends_on)+'</option>').join('');
   const jsel=$('accEntryJournal');if(jsel)jsel.innerHTML='<option value="">Seleccione diário activo</option>'+journals.filter(j=>j.active).map(j=>'<option value="'+esc(j.id)+'">'+esc(j.code+' · '+j.name)+'</option>').join('');
+  const accountOptions='<option value="">Seleccione conta lançável</option>'+accounts.filter(a=>a.active&&a.postable).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.code+' · '+a.name)+'</option>').join('');
+  const journalOptions='<option value="">Seleccione diário activo</option>'+journals.filter(j=>j.active).map(j=>'<option value="'+esc(j.id)+'">'+esc(j.code+' · '+j.name)+'</option>').join('');
+  ['mapExpenseDebit','mapExpenseCredit','mapPaymentDebit','mapPaymentCredit'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML=accountOptions;if(old)el.value=old;}});
+  ['mapExpenseJournal','mapPaymentJournal'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML=journalOptions;if(old)el.value=old;}});
+  (w.operational_mappings||[]).forEach(m=>{const expense=m.event_type==='expenditure_liquidation',prefix=expense?'mapExpense':'mapPayment';if($(prefix+'Debit'))$(prefix+'Debit').value=m.debit_account_id;if($(prefix+'Credit'))$(prefix+'Credit').value=m.credit_account_id;if($(prefix+'Journal'))$(prefix+'Journal').value=m.journal_id;});
+  document.querySelectorAll('[data-save-accounting-map]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>saveOperationalAccountingMapping(b.dataset.saveAccountingMap));}});
+  document.querySelectorAll('[data-accounting-generate]').forEach(b=>{if(!b.dataset.bound){b.dataset.bound='1';b.addEventListener('click',()=>generateOperationalAccountingDraft(b.dataset.accountingGenerate,b.dataset.accountingSource));}});
+  ['mapExpenseDebit','mapExpenseCredit','mapExpenseJournal','mapPaymentDebit','mapPaymentCredit','mapPaymentJournal'].forEach(id=>{const el=$(id);if(el)el.disabled=!w.can_manage||!w.can_post;});
+  document.querySelectorAll('[data-save-accounting-map]').forEach(b=>b.disabled=!w.can_manage||!w.can_post);
   const lines=$('accountingEntryLines');if(lines&&!lines.dataset.initialized){lines.innerHTML=accountingLineHtml(1,accounts)+accountingLineHtml(2,accounts);lines.dataset.initialized='1';}
   const a=$('accountingAccounts');if(a)a.innerHTML=accounts.length?'<div class="table-wrap"><table><thead><tr><th>Código</th><th>Conta</th><th>Classe</th><th>Natureza</th><th>Tipo</th><th>Estado</th><th>Acções</th></tr></thead><tbody>'+accounts.map(x=>'<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.class)+'</td><td>'+ (x.normal_balance==='debit'?'Devedora':'Credora')+'</td><td>'+ (x.postable?'Lançável':'Agregadora')+'</td><td>'+ (x.active?'Activa':'Inactiva')+'</td><td><div class="toolbar"><button type="button" class="btn btn-outline small" data-accounting-edit="'+esc(x.id)+'">Editar</button>'+(x.active&&!x.postable?'<button type="button" class="btn btn-outline small" data-accounting-child="'+esc(x.id)+'">Criar subconta</button>':'')+(x.active?'<button type="button" class="btn btn-danger small" data-accounting-disable="'+esc(x.id)+'">Desactivar</button>':'')+'</div></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existe um plano de contas. Cadastre primeiro as contas aprovadas pela instituição.</div>';
   const p=$('accountingPeriods');if(p)p.innerHTML='<h3>Períodos</h3>'+(periods.length?'<div class="table-wrap"><table><thead><tr><th>Período</th><th>Datas</th><th>Estado</th><th></th></tr></thead><tbody>'+periods.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.starts_on)+' — '+esc(x.ends_on)+'</td><td>'+esc(x.status)+'</td><td>'+(x.status==='open'&&w.can_close_period?'<button class="btn btn-outline small" data-accounting-close="'+esc(x.id)+'">Encerrar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem períodos configurados.</div>');
@@ -2937,6 +3121,7 @@ function bindPage(){
   if($('accAutoFill'))$('accAutoFill').addEventListener('click',suggestAccountingAccount);
   if($('accNewButton'))$('accNewButton').addEventListener('click',resetAccountingAccountForm);
   if($('accountingRefresh'))$('accountingRefresh').addEventListener('click',loadAccountingWorkspace);
+  if($('budgetRefresh'))$('budgetRefresh').addEventListener('click',()=>loadBudgetExecutionPanel().catch(err=>toast(err.message||'Falha ao actualizar orçamento','error')));
   if($('financeOpenCash'))$('financeOpenCash').addEventListener('click',openFinanceCash);
   if($('financeReceivePayment'))$('financeReceivePayment').addEventListener('click',receiveFinancePayment);
   if($('financeCashOut'))$('financeCashOut').addEventListener('click',recordFinanceCashOut);
