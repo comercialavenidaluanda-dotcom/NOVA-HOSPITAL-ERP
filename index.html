@@ -2396,7 +2396,13 @@ async function receivePharmacyStock(e){
  if(!navigator.mediaDevices?.getUserMedia){toast('A câmara não está disponível. Verifique as permissões do navegador.','error');return}
  try{
   stopPharmacyBarcodeScanner();
-  const detector=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code','data_matrix']});
+  const requestedFormats=['ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','qr_code','data_matrix'];
+  const supportedFormats=typeof BarcodeDetector.getSupportedFormats==='function'
+   ? await BarcodeDetector.getSupportedFormats()
+   : requestedFormats;
+  const formats=requestedFormats.filter(format=>supportedFormats.includes(format));
+  if(!formats.length)throw new Error('Este navegador não disponibiliza formatos de leitura compatíveis.');
+  const detector=new BarcodeDetector({formats});
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
   window.__novaPharmacyBarcodeStream=stream;video.srcObject=stream;host.hidden=false;await video.play();
   const scan=async()=>{
