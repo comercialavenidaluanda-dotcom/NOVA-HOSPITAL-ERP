@@ -203,6 +203,7 @@ create or replace function public.api_accounting_sync_operational_sources(
   p_end_date date
 ) returns jsonb
 language sql
+security definer
 set search_path to ''
 as $function$
   select accounting.sync_operational_sources_internal(p_organization_id,p_start_date,p_end_date);
