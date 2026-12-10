@@ -2754,7 +2754,7 @@ async function receivePharmacyStock(e){
     const {data,error}=await supabase.functions.invoke('hospital-invite-professional',{body:payload});
     if(error)throw error;
     if(!data||data.success!==true)throw new Error(data?.detail||data?.error||'Não foi possível concluir o convite.');
-    toast('Convite enviado e profissional registado com estado pendente.');
+    toast(data.account_reused?'Conta existente associada ao profissional; validação pendente.':'Convite enviado e profissional registado com estado pendente.');
     form.reset();form.classList.add('hidden');await loadStaffWorkspace();
    }catch(err){toast(err.message||'Falha ao convidar profissional','error');}
    finally{btn.disabled=false;btn.textContent='Enviar convite e registar profissional';}
