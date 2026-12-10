@@ -2074,7 +2074,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   host.innerHTML='<div class="empty">A consultar fila de urgência…</div>';
   try{
    const range=receptionDateRange(date),[queue,casesResult]=await Promise.all([
-    publicCall('api_get_reception_queue',{p_organization_id:org(),p_facility_id:facilityId,p_department_id:departmentId,p_from:range.from,p_to:range.to}),
+    publicCall('api_get_emergency_queue',{p_organization_id:org(),p_facility_id:facilityId,p_department_id:departmentId,p_from:range.from,p_to:range.to}),
     supabase.schema('hospital').from('emergency_cases').select('id,reception_visit_id,patient_id,encounter_id,case_status,outcome,opened_at,closed_at').eq('organization_id',org()).eq('facility_id',facilityId).eq('department_id',departmentId)
    ]);
    if(casesResult.error)throw casesResult.error;
@@ -2086,12 +2086,13 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
  function renderEmergencyQueue(rows,cases){
   const host=$('emergencyQueue'),stats=$('emergencyStats'),caseMap=new Map(cases.map(c=>[c.reception_visit_id,c]));
   const pending=rows.filter(x=>x.triage_status==='pending').length,active=rows.filter(x=>x.queue_status==='with_professional').length;
-  const assessed=rows.filter(x=>x.triage_status==='assessed').length,openCases=cases.filter(x=>x.case_status!=='closed').length;
-  stats.innerHTML=stat('Entradas',String(rows.length),'No serviço seleccionado')+stat('Triagem pendente',String(pending),'A aguardar avaliação')+stat('Episódios clínicos',String(openCases),'Em acompanhamento')+stat('Em atendimento',String(active),'Em avaliação clínica');
+  const immediate=rows.filter(x=>['red','orange'].includes(x.triage_level)).length;
+  stats.innerHTML=stat('Entradas',String(rows.length),'No serviço seleccionado')+stat('Triagem pendente',String(pending),'A aguardar avaliação')+stat('Prioridade imediata',String(immediate),'Classificação vermelha / laranja')+stat('Em atendimento',String(active),'Em avaliação clínica');
   $('emergencyCount').textContent=rows.length+' entrada(s)';
   if(!rows.length){host.innerHTML='<div class="empty">Não existem entradas de urgência nesta unidade e data. Para registar uma chegada, utilize a recepção.</div>';return}
   host.innerHTML='<div class="table-wrap"><table><thead><tr><th>Chegada</th><th>Paciente</th><th>Queixa / motivo</th><th>Triagem</th><th>Estado</th><th>Episódio clínico</th><th>Acção</th></tr></thead><tbody>'+rows.map(r=>{
-   const triage=r.triage_status==='pending'?'Pendente':r.triage_status==='assessed'?'Avaliada':'Não aplicável',caseRecord=caseMap.get(r.reception_visit_id);
+   const triageLabels={red:'Vermelho — imediato',orange:'Laranja — muito urgente',yellow:'Amarelo — urgente',green:'Verde — pouco urgente',blue:'Azul — não urgente'};
+   const triage=r.triage_status==='pending'?'Pendente':(triageLabels[r.triage_level]|| (r.triage_status==='assessed'?'Avaliada':'Não aplicável')),caseRecord=caseMap.get(r.reception_visit_id);
    const next=r.queue_status==='waiting'&&r.triage_status==='assessed'?['ready','Encaminhar']:r.queue_status==='triaged'?['ready','Preparar atendimento']:r.queue_status==='ready'?['with_professional','Iniciar atendimento']:r.queue_status==='with_professional'?['completed','Concluir atendimento']:null;
    const action=r.triage_status==='pending'?(r.can_assess_triage?'<button class="btn btn-primary small" data-emergency-triage="'+esc(r.reception_visit_id)+'">Avaliar triagem</button>':'<span class="small muted">A aguardar profissional autorizado</span>'):(next?'<button class="btn btn-outline small" data-emergency-status="'+esc(r.reception_visit_id)+'" data-next="'+next[0]+'">'+next[1]+'</button>':'<span class="small muted">Sem acção pendente</span>');
    const episode=caseRecord?'<span class="status '+(caseRecord.case_status==='closed'?'off':'')+'">'+esc(emergencyCaseStatusLabel(caseRecord.case_status))+'</span><div class="toolbar"><button class="btn btn-outline small" data-emergency-case-panel="'+esc(caseRecord.id)+'">Acompanhar</button></div>':(r.triage_status==='assessed'?'<button class="btn btn-primary small" data-emergency-open-case="'+esc(r.reception_visit_id)+'">Abrir episódio clínico</button>':'<span class="small muted">Após triagem</span>');
