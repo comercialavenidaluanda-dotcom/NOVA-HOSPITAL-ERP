@@ -1324,12 +1324,12 @@ async function loadReceptionDocuments(){
   for(const result of [organizationRes,registrationRes,settingsRes])if(result.error&&result.error.code!=='PGRST116')throw result.error;
   const p=profileRes||{},o=organizationRes.data||{},r=registrationRes.data||{},d=settingsRes.data||{};
   const legalName=o.legal_name||p.legal_name||d.legal_name||o.display_name||p.display_name||'';
-  const address=[r.address_line,r.city,r.province,o.country_code||p.country].filter(Boolean).join(', ');
+  const address=[r.address_line,r.city,r.province,o.country_code||p.country_code||p.country].filter(Boolean).join(', ')||[p.address_line,p.city,p.province,p.country_code||p.country].filter(Boolean).join(', ');
   return {
    header_title:o.display_name||p.display_name||d.header_title||legalName||'Entidade emitente',
    legal_name:legalName,
-   tax_identifier:r.tax_identifier||'',
-   commercial_registration_number:r.commercial_registration_number||'',
+   tax_identifier:r.tax_identifier||p.tax_identifier||d.tax_identifier||'',
+   commercial_registration_number:r.commercial_registration_number||p.commercial_registration_number||'',
    address_text:address||d.address_text||'',
    contact_phone:r.contact_phone||d.contact_phone||p.contact_phone||'',
    contact_email:r.contact_email||d.contact_email||p.contact_email||'',
