@@ -2745,12 +2745,63 @@ async function receivePharmacyStock(e){
  function renderUnavailablePage(page){return pageHead(PAGE_TITLES[page]||'Área institucional','Gestão institucional NOVA HOSPITAL ERP.')+'<section class="panel"><h2>Área em preparação</h2><p class="muted">Esta área ainda não está disponível nesta versão. As restantes funções da instituição continuam acessíveis.</p></section>';}
  
   function renderStaff(){
-   return pageHead('Profissionais e equipa','Directório de profissionais associados à instituição.')+
+   return pageHead('Profissionais e equipa','Gestão de acessos, credenciais e afectação dos profissionais à instituição.')+
+    '<section class="panel"><div class="panel-head"><div><h2>Convidar profissional</h2><p class="small muted">O convite cria a conta de acesso e o registo profissional com validação de permissões no servidor.</p></div><span class="status warn">Validação obrigatória</span></div>'+
+    '<form id="staffInviteForm"><div class="form-grid">'+
+    '<div class="field"><label>NOME COMPLETO *</label><input id="staffInviteName" maxlength="180" required></div>'+
+    '<div class="field"><label>EMAIL PROFISSIONAL *</label><input id="staffInviteEmail" type="email" maxlength="254" required></div>'+
+    '<div class="field"><label>CÓDIGO PROFISSIONAL *</label><input id="staffInviteCode" maxlength="40" required></div>'+
+    '<div class="field"><label>CATEGORIA *</label><select id="staffInviteType" required><option value="physician">Médico</option><option value="nurse">Enfermeiro</option><option value="laboratory_technician">Técnico de laboratório</option><option value="imaging_technician">Técnico de imagiologia</option><option value="pharmacist">Farmacêutico</option><option value="midwife">Parteira</option><option value="psychologist">Psicólogo</option><option value="therapist">Terapeuta</option><option value="administrator">Administrador</option><option value="other">Outro</option></select></div>'+
+    '<div class="field"><label>ESPECIALIDADE</label><input id="staffInviteSpecialty" maxlength="120" placeholder="Ex.: Medicina interna"></div>'+
+    '<div class="field"><label>NÚMERO DE CÉDULA / LICENÇA</label><input id="staffInviteLicense" maxlength="100"></div>'+
+    '<div class="field"><label>ENTIDADE EMISSORA</label><input id="staffInviteIssuer" maxlength="120"></div>'+
+    '<div class="field"><label>VALIDADE DA LICENÇA</label><input id="staffInviteExpiry" type="date"></div>'+
+    '<div class="field"><label>VÍNCULO</label><select id="staffInviteEmployment"><option value="employee">Funcionário</option><option value="contractor">Prestador de serviços</option><option value="consultant">Consultor</option><option value="temporary">Temporário</option></select></div>'+
+    '<div class="field"><label>UNIDADE HOSPITALAR *</label><select id="staffInviteFacility" required><option value="">A carregar unidades…</option></select></div>'+
+    '<div class="field"><label>DEPARTAMENTO / SERVIÇO *</label><select id="staffInviteDepartment" required><option value="">Seleccione a unidade primeiro</option></select></div>'+
+    '<div class="field"><label>PERFIL DE ACESSO *</label><select id="staffInviteRole" required><option value="">A carregar perfis…</option></select></div>'+
+    '</div><div class="toolbar"><button class="btn btn-primary" id="staffInviteSubmit" type="submit">Enviar convite e criar registo</button><span class="small muted">O profissional recebe um convite por email e fica pendente até concluir a validação.</span></div><div id="staffInviteResult" aria-live="polite"></div></form></section>'+
     '<section class="panel"><div class="panel-head"><div><h2>Equipa institucional</h2><p class="small muted">Registos profissionais da instituição seleccionada.</p></div><button class="btn btn-outline" id="staffRefresh" type="button">Actualizar</button></div><div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div></section>';
+  }
+  async function loadProfessionalInviteOptions(){
+   const [facRes,depRes,roleRes]=await Promise.all([
+    supabase.schema('core').from('facilities').select('id,name,facility_code').eq('organization_id',org()).eq('status','active').order('name'),
+    supabase.schema('core').from('departments').select('id,facility_id,name,department_code').eq('organization_id',org()).eq('status','active').order('name'),
+    supabase.schema('core').from('roles').select('role_key,display_name').eq('organization_id',org()).eq('status','active').order('display_name')
+   ]);
+   if(facRes.error)throw facRes.error;if(depRes.error)throw depRes.error;if(roleRes.error)throw roleRes.error;
+   const facility=$('staffInviteFacility'),role=$('staffInviteRole');
+   facility.innerHTML=(facRes.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+esc(x.facility_code||'')+'</option>').join('')||'<option value="">Sem unidades activas</option>';
+   role.innerHTML=(roleRes.data||[]).filter(x=>x.role_key!=='group_owner').map(x=>'<option value="'+esc(x.role_key)+'">'+esc(x.display_name||x.role_key)+'</option>').join('')||'<option value="">Sem perfis activos</option>';
+   window.NOVA_staffDepartments=depRes.data||[];
+   renderStaffInviteDepartments();
+  }
+  function renderStaffInviteDepartments(){
+   const facilityId=$('staffInviteFacility')?.value,select=$('staffInviteDepartment');
+   if(!select)return;
+   const rows=(window.NOVA_staffDepartments||[]).filter(x=>x.facility_id===facilityId);
+   select.innerHTML=rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+esc(x.department_code||'')+'</option>').join('')||'<option value="">Sem departamentos activos nesta unidade</option>';
+  }
+  async function submitStaffInvite(e){
+   e.preventDefault();const btn=$('staffInviteSubmit'),out=$('staffInviteResult');btn.disabled=true;
+   out.innerHTML='<div class="empty">A validar permissões e a enviar convite…</div>';
+   try{
+    const body={organization_id:org(),facility_id:$('staffInviteFacility').value,department_id:$('staffInviteDepartment').value,email:$('staffInviteEmail').value.trim().toLowerCase(),professional_code:$('staffInviteCode').value.trim(),full_name:$('staffInviteName').value.trim(),professional_type:$('staffInviteType').value,role_key:$('staffInviteRole').value,specialty:$('staffInviteSpecialty').value.trim()||null,license_number:$('staffInviteLicense').value.trim()||null,license_issuer:$('staffInviteIssuer').value.trim()||null,license_expires_on:$('staffInviteExpiry').value||null,employment_type:$('staffInviteEmployment').value};
+    if(!body.facility_id||!body.department_id||!body.role_key)throw new Error('Seleccione a unidade, o departamento e o perfil de acesso.');
+    const {data,error}=await supabase.functions.invoke('hospital-invite-professional',{body});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.detail||data.error);
+    out.innerHTML='<div class="notice">Convite enviado para <b>'+esc(data.email||body.email)+'</b>. O registo profissional foi criado com estado <b>Pendente</b>. A activação depende da conclusão do convite e da validação institucional.</div>';
+    toast('Convite profissional enviado.');
+    $('staffInviteForm').reset();$('staffInviteCode').value='PROF-'+Date.now().toString().slice(-8);renderStaffInviteDepartments();
+    await loadStaffWorkspace();
+   }catch(err){out.innerHTML='<div class="notice error">'+esc(err.message||'Não foi possível convidar o profissional.')+'</div>';toast(err.message||'Falha no convite.','error')}
+   finally{btn.disabled=false}
   }
   async function loadStaffWorkspace(){
    const host=$('staffWorkspace');if(!host)return;
    host.innerHTML='<div class="empty">A carregar profissionais…</div>';
+   await loadProfessionalInviteOptions();
    const {data,error}=await supabase.schema('hospital').from('professionals')
     .select('id,professional_code,full_name,professional_type,specialty,license_number,status,facility_id,department_id')
     .eq('organization_id',org()).order('full_name',{ascending:true}).limit(500);
@@ -2810,6 +2861,9 @@ async function receivePharmacyStock(e){
 }
 function bindPage(){
   if($('staffRefresh'))$('staffRefresh').addEventListener('click',()=>loadStaffWorkspace().catch(err=>toast(err.message||'Falha ao actualizar profissionais','error')));
+  if($('staffInviteForm'))$('staffInviteForm').addEventListener('submit',submitStaffInvite);
+  if($('staffInviteFacility'))$('staffInviteFacility').addEventListener('change',renderStaffInviteDepartments);
+  if($('staffInviteCode'))$('staffInviteCode').value='PROF-'+Date.now().toString().slice(-8);
   if($('definitionsRefresh'))$('definitionsRefresh').addEventListener('click',()=>loadDefinitionsWorkspace().catch(err=>toast(err.message||'Falha ao actualizar definições','error')));
   if($('nursingRefresh'))$('nursingRefresh').addEventListener('click',()=>loadNursingWorkspace().catch(err=>toast(err.message||'Falha ao actualizar enfermagem','error'))); if($('nursingCareAdmission'))$('nursingCareAdmission').addEventListener('change',()=>loadNursingCarePlans().catch(err=>toast(err.message||'Falha ao carregar planos','error'))); if($('nursingCarePlan'))$('nursingCarePlan').addEventListener('change',e=>loadNursingCareItems(e.target.value).catch(err=>toast(err.message||'Falha ao carregar problemas','error'))); if($('nursingCarePlanForm'))$('nursingCarePlanForm').addEventListener('submit',e=>saveNursingCarePlan(e).catch(err=>toast(err.message||'Falha ao criar plano','error'))); if($('nursingCareItemForm'))$('nursingCareItemForm').addEventListener('submit',e=>saveNursingCareItem(e).catch(err=>toast(err.message||'Falha ao adicionar problema','error'))); if($('nursingCareEventForm'))$('nursingCareEventForm').addEventListener('submit',e=>saveNursingCareEvent(e).catch(err=>toast(err.message||'Falha ao registar evolução','error'))); if($('nursingCareObjectiveEvaluationForm'))$('nursingCareObjectiveEvaluationForm').addEventListener('submit',e=>saveNursingCareObjectiveEvaluation(e).catch(err=>toast(err.message||'Falha ao avaliar objectivo','error')));
   if($('nursingAssessmentForm'))$('nursingAssessmentForm').addEventListener('submit',e=>saveNursingAssessment(e).catch(err=>toast(err.message||'Falha ao guardar avaliação','error')));
