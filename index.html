@@ -2708,7 +2708,56 @@ async function receivePharmacyStock(e){
  
   function renderStaff(){
    return pageHead('Profissionais e equipa','Directório de profissionais associados à instituição.')+
-    '<section class="panel"><div class="panel-head"><div><h2>Equipa institucional</h2><p class="small muted">Registos profissionais da instituição seleccionada.</p></div><button class="btn btn-outline" id="staffRefresh" type="button">Actualizar</button></div><div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div></section>';
+    '<section class="panel"><div class="panel-head"><div><h2>Equipa institucional</h2><p class="small muted">Registos profissionais da instituição seleccionada.</p></div><div class="toolbar"><button class="btn btn-primary" id="staffAdd" type="button">＋ Adicionar profissional</button><button class="btn btn-outline" id="staffRefresh" type="button">Actualizar</button></div></div>'+
+    '<form id="staffInviteForm" class="panel hidden" style="margin:0 0 18px;background:var(--bg);box-shadow:none"><div class="panel-head"><div><h2>Novo profissional</h2><p class="small muted">Será enviado um convite individual para o email indicado. O acesso fica pendente de validação.</p></div><button class="btn btn-outline" id="staffCancel" type="button">Cancelar</button></div>'+
+    '<div class="form-grid">'+
+    '<div class="field"><label for="staffFullName">Nome completo *</label><input id="staffFullName" required maxlength="160" autocomplete="name"></div>'+
+    '<div class="field"><label for="staffEmail">Email de acesso *</label><input id="staffEmail" type="email" required maxlength="254" autocomplete="email"></div>'+
+    '<div class="field"><label for="staffCode">Código profissional *</label><input id="staffCode" required maxlength="60" placeholder="Ex.: MED-TEST-0001"></div>'+
+    '<div class="field"><label for="staffFacility">Unidade hospitalar *</label><select id="staffFacility" required><option value="">A carregar unidades…</option></select></div>'+
+    '<div class="field"><label for="staffDepartment">Departamento *</label><select id="staffDepartment" required><option value="">Seleccione a unidade primeiro</option></select></div>'+
+    '<div class="field"><label for="staffType">Categoria profissional *</label><select id="staffType" required><option value="physician">Médico</option><option value="nurse">Enfermeiro</option><option value="laboratory_technician">Técnico de laboratório</option><option value="imaging_technician">Técnico de imagiologia</option><option value="pharmacist">Farmacêutico</option><option value="midwife">Enfermeiro obstetra / Parteira</option><option value="psychologist">Psicólogo</option><option value="therapist">Terapeuta</option><option value="administrator">Administrador</option><option value="other">Outro</option></select></div>'+
+    '<div class="field"><label for="staffSpecialty">Especialidade</label><input id="staffSpecialty" maxlength="120" placeholder="Ex.: Pediatria, Cirurgia, Psicologia Clínica"></div>'+
+    '<div class="field"><label for="staffLicense">Número da cédula / licença</label><input id="staffLicense" maxlength="100"></div>'+
+    '<div class="field"><label for="staffLicenseIssuer">Entidade emissora</label><input id="staffLicenseIssuer" maxlength="120"></div>'+
+    '<div class="field"><label for="staffLicenseExpiry">Validade da licença</label><input id="staffLicenseExpiry" type="date"></div>'+
+    '<div class="field"><label for="staffEmployment">Vínculo</label><select id="staffEmployment"><option value="employee">Colaborador</option><option value="contractor">Prestador de serviços</option><option value="visiting">Visitante</option><option value="intern">Estagiário</option><option value="other">Outro</option></select></div></div>'+
+    '<div class="notice">A conta será criada através do convite seguro do Supabase Auth. Não introduza nem partilhe palavras-passe neste formulário.</div>'+
+    '<div class="toolbar"><button class="btn btn-primary" id="staffInviteSubmit" type="submit">Enviar convite e registar profissional</button><span class="small muted">O estado inicial será «Pendente».</span></div></form>'+
+    '<div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div></section>';
+  }
+  async function loadStaffFormOptions(){
+   const facility=$('staffFacility'),department=$('staffDepartment');if(!facility||!department)return;
+   const {data,error}=await supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).eq('status','active').order('name');
+   if(error)throw error;
+   const facilities=data||[];
+   facility.innerHTML='<option value="">Seleccione a unidade</option>'+facilities.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+   const loadDepartments=async()=>{
+    const fid=facility.value;
+    if(!fid){department.innerHTML='<option value="">Seleccione a unidade primeiro</option>';return;}
+    const {data:deps,error:depError}=await supabase.schema('core').from('departments').select('id,name').eq('organization_id',org()).eq('facility_id',fid).eq('status','active').order('name');
+    if(depError)throw depError;
+    department.innerHTML='<option value="">Seleccione o departamento</option>'+((deps||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''));
+   };
+   facility.addEventListener('change',()=>loadDepartments().catch(err=>toast(err.message||'Falha ao carregar departamentos','error')));
+   if(facilities.length===1){facility.value=facilities[0].id;await loadDepartments();}
+  }
+  async function submitStaffInvite(e){
+   e.preventDefault();
+   const form=$('staffInviteForm'),btn=$('staffInviteSubmit');if(!form||!btn)return;
+   const type=$('staffType').value;
+   const roleByType={physician:'physician',nurse:'nurse',laboratory_technician:'diagnostic_technician',imaging_technician:'diagnostic_technician',pharmacist:'pharmacist',midwife:'midwife',psychologist:'psychologist',therapist:'speech_therapist',administrator:'institution_admin',other:'department_manager'};
+   const payload={organization_id:org(),facility_id:$('staffFacility').value,department_id:$('staffDepartment').value,email:$('staffEmail').value.trim(),professional_code:$('staffCode').value.trim(),full_name:$('staffFullName').value.trim(),professional_type:type,role_key:roleByType[type],specialty:$('staffSpecialty').value.trim()||null,license_number:$('staffLicense').value.trim()||null,license_issuer:$('staffLicenseIssuer').value.trim()||null,license_expires_on:$('staffLicenseExpiry').value||null,employment_type:$('staffEmployment').value};
+   if(!payload.facility_id||!payload.department_id||!payload.role_key){toast('Preencha a unidade, o departamento e a categoria profissional.','error');return;}
+   btn.disabled=true;btn.textContent='A enviar convite…';
+   try{
+    const {data,error}=await supabase.functions.invoke('hospital-invite-professional',{body:payload});
+    if(error)throw error;
+    if(!data||data.success!==true)throw new Error(data?.detail||data?.error||'Não foi possível concluir o convite.');
+    toast('Convite enviado e profissional registado com estado pendente.');
+    form.reset();form.classList.add('hidden');await loadStaffWorkspace();
+   }catch(err){toast(err.message||'Falha ao convidar profissional','error');}
+   finally{btn.disabled=false;btn.textContent='Enviar convite e registar profissional';}
   }
   async function loadStaffWorkspace(){
    const host=$('staffWorkspace');if(!host)return;
@@ -2771,6 +2820,9 @@ async function receivePharmacyStock(e){
  });
 }
 function bindPage(){
+  if($('staffAdd'))$('staffAdd').addEventListener('click',()=>{const f=$('staffInviteForm');if(f){f.classList.remove('hidden');loadStaffFormOptions().catch(err=>toast(err.message||'Falha ao carregar unidades e departamentos','error'));}});
+  if($('staffCancel'))$('staffCancel').addEventListener('click',()=>{$('staffInviteForm').reset();$('staffInviteForm').classList.add('hidden');});
+  if($('staffInviteForm'))$('staffInviteForm').addEventListener('submit',e=>submitStaffInvite(e));
   if($('staffRefresh'))$('staffRefresh').addEventListener('click',()=>loadStaffWorkspace().catch(err=>toast(err.message||'Falha ao actualizar profissionais','error')));
   if($('definitionsRefresh'))$('definitionsRefresh').addEventListener('click',()=>loadDefinitionsWorkspace().catch(err=>toast(err.message||'Falha ao actualizar definições','error')));
   if($('nursingRefresh'))$('nursingRefresh').addEventListener('click',()=>loadNursingWorkspace().catch(err=>toast(err.message||'Falha ao actualizar enfermagem','error'))); if($('nursingCareAdmission'))$('nursingCareAdmission').addEventListener('change',()=>loadNursingCarePlans().catch(err=>toast(err.message||'Falha ao carregar planos','error'))); if($('nursingCarePlan'))$('nursingCarePlan').addEventListener('change',e=>loadNursingCareItems(e.target.value).catch(err=>toast(err.message||'Falha ao carregar problemas','error'))); if($('nursingCarePlanForm'))$('nursingCarePlanForm').addEventListener('submit',e=>saveNursingCarePlan(e).catch(err=>toast(err.message||'Falha ao criar plano','error'))); if($('nursingCareItemForm'))$('nursingCareItemForm').addEventListener('submit',e=>saveNursingCareItem(e).catch(err=>toast(err.message||'Falha ao adicionar problema','error'))); if($('nursingCareEventForm'))$('nursingCareEventForm').addEventListener('submit',e=>saveNursingCareEvent(e).catch(err=>toast(err.message||'Falha ao registar evolução','error'))); if($('nursingCareObjectiveEvaluationForm'))$('nursingCareObjectiveEvaluationForm').addEventListener('submit',e=>saveNursingCareObjectiveEvaluation(e).catch(err=>toast(err.message||'Falha ao avaliar objectivo','error')));
