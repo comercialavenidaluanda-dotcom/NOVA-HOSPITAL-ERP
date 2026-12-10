@@ -2962,10 +2962,9 @@ function bindPage(){
   const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem',diagnostics:'Diagnóstico e exames',accounting:'Contabilidade',finance:'Gestão financeira e facturação',staff:'Recursos humanos e profissionais',security:'Segurança, auditoria e conformidade',intelligence:'Indicadores e Business Intelligence'};
   const hospitalCatalog=['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence'];
   const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology','accounting','security']);
-  const configured=Array.isArray(institutionBlueprint?.service_lines)?institutionBlueprint.service_lines:[];
-  const isHospital=!institutionBlueprint||institutionBlueprint.institution_type==='hospital';
-  const codes=isHospital?hospitalCatalog:[...configured,'diagnostics','accounting','finance','staff','security','intelligence'];
-  const uniqueCodes=[...new Set(codes)].filter(code=>!routesAlreadyInMainMenu.has(code));
+  // O catálogo de módulos hospitalares não depende do tipo devolvido pelo RPC:
+  // uma falha ou classificação incompleta do perfil não pode esconder áreas no menu.
+  const uniqueCodes=hospitalCatalog.filter(code=>!routesAlreadyInMainMenu.has(code));
   host.innerHTML='<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS, OPERACIONAIS E DE GESTÃO</div><nav class="nav" aria-label="Módulos clínicos, operacionais e de gestão">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>';
   host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>openHospitalModule(btn.dataset.configuredArea)));
  }
@@ -3184,7 +3183,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
   const registration=await finishPendingInstitutionRegistration(currentUser);
   currentUser=(await supabase.auth.getUser()).data.user;
   await loadOrganizations(preferredOrganizationId||registration?.organization_id||null);
-  $('userEmail').textContent=currentUser.email||'';$('avatar').textContent=(currentUser.email||'N').charAt(0).toUpperCase();$('connectionState').textContent='Sessão autenticada';setScreen('appScreen');navigate('overview');
+  $('userEmail').textContent=currentUser.email||'';$('avatar').textContent=(currentUser.email||'N').charAt(0).toUpperCase();$('connectionState').textContent='Sessão autenticada';setScreen('appScreen');renderConfiguredAreasNav();navigate('overview');
  }
  $('brandJoinBtn').addEventListener('click',()=>{$('showRegister').click();$('registerForm').scrollIntoView({behavior:'smooth',block:'start'});});
  $('showLogin').addEventListener('click',()=>{$('loginForm').classList.remove('hidden');$('registerForm').classList.add('hidden');$('showLogin').classList.add('active');$('showRegister').classList.remove('active')});
