@@ -1314,21 +1314,28 @@ async function loadReceptionDocuments(){
  async function saveDiagnosticParameter(e){e.preventDefault();const id=$('diagnosticParameterItem').value;if(!id){toast('Crie ou seleccione primeiro um exame.','error');return}const num=k=>$(k).value.trim()===''?null:Number($(k).value);const payload={organization_id:org(),catalog_item_id:id,parameter_code:$('diagnosticParameterCode').value.trim(),label:$('diagnosticParameterLabel').value.trim(),value_type:$('diagnosticParameterType').value,unit:$('diagnosticParameterUnit').value.trim()||null,reference_low:num('diagnosticReferenceLow'),reference_high:num('diagnosticReferenceHigh'),critical_low:num('diagnosticCriticalLow'),critical_high:num('diagnosticCriticalHigh'),reference_text:$('diagnosticReferenceText').value.trim()||null};const {error}=await supabase.schema('clinical').from('diagnostic_catalog_parameters').insert(payload);if(error)throw error;$('diagnosticParameterForm').reset();toast('Parâmetro guardado.');await loadDiagnosticParameters()}
  async function saveDiagnosticReferenceRange(e){e.preventDefault();const parameterId=$('diagnosticReferenceParameter').value;if(!parameterId){toast('Crie primeiro um parâmetro para este exame.','error');return}const num=k=>$(k).value.trim()===''?null:Number($(k).value);const payload={organization_id:org(),catalog_parameter_id:parameterId,age_min_days:num('diagnosticAgeMin'),age_max_days:num('diagnosticAgeMax'),sex_scope:$('diagnosticSexScope').value,method:$('diagnosticRangeMethod').value.trim()||null,unit:$('diagnosticRangeUnit').value.trim()||null,reference_low:num('diagnosticRangeLow'),reference_high:num('diagnosticRangeHigh'),critical_low:num('diagnosticRangeCriticalLow'),critical_high:num('diagnosticRangeCriticalHigh'),reference_text:$('diagnosticRangeText').value.trim()||null,effective_from:$('diagnosticRangeFrom').value||undefined,effective_to:$('diagnosticRangeTo').value||null,created_by:currentUser.id};const {error}=await supabase.schema('clinical').from('diagnostic_parameter_reference_ranges').insert(payload);if(error)throw error;$('diagnosticReferenceRangeForm').reset();toast('Intervalo de referência guardado.');await loadDiagnosticParameters()}
  async function loadDocumentIssuer(){
-  let p={};
-  try{p=await publicCall('get_organization_profile',{p_organization_id:org()})||{};}catch(err){console.warn('Perfil institucional indisponível para o documento:',err);}
-  const legalName=p.legal_name||p.display_name||'';
-  const isIvataxi=/ivataxi/i.test(legalName)||!legalName;
+  const organizationId=org();
+  const [profileRes,organizationRes,registrationRes,settingsRes]=await Promise.all([
+   publicCall('get_organization_profile',{p_organization_id:organizationId}).catch(err=>{console.warn('Perfil institucional indisponível:',err);return {}; }),
+   supabase.schema('core').from('organizations').select('legal_name,display_name,country_code').eq('id',organizationId).maybeSingle(),
+   supabase.schema('core').from('organization_registration_profiles').select('tax_identifier,commercial_registration_number,contact_email,contact_phone,address_line,city,province,website').eq('organization_id',organizationId).maybeSingle(),
+   supabase.schema('documents').from('organization_document_settings').select('logo_url,header_title,header_subtitle,contact_phone,contact_email,address_text,website,legal_name,tax_identifier,footer_text').eq('organization_id',organizationId).maybeSingle()
+  ]);
+  for(const result of [organizationRes,registrationRes,settingsRes])if(result.error&&result.error.code!=='PGRST116')throw result.error;
+  const p=profileRes||{},o=organizationRes.data||{},r=registrationRes.data||{},d=settingsRes.data||{};
+  const legalName=o.legal_name||p.legal_name||d.legal_name||o.display_name||p.display_name||'';
+  const address=[r.address_line,r.city,r.province,o.country_code||p.country_code||p.country].filter(Boolean).join(', ')||[p.address_line,p.city,p.province,p.country_code||p.country].filter(Boolean).join(', ');
   return {
-   header_title:p.display_name||p.legal_name||'Entidade emitente',
-   legal_name:p.legal_name||p.display_name||(isIvataxi?'IVATAXI – Prestação de Serviços (SU), LDA':''),
-   tax_identifier:p.tax_identifier||(isIvataxi?'5001316257':''),
-   commercial_registration_number:p.commercial_registration_number||'',
-   address_text:[p.address_line,p.city,p.province,p.country].filter(Boolean).join(', ')||(isIvataxi?'Camama 1, Luanda, Angola':''),
-   contact_phone:p.contact_phone||(isIvataxi?'958 666 704':''),
-   contact_email:p.contact_email||(isIvataxi?'geral.ivataxi@gmail.com':''),
-   website:p.website||'',
-   logo_url:p.logo_url||p.logo_uri||p.logo_path||p.brand_logo_url||'',
-   footer_text:'Documento emitido electronicamente · Todos os direitos reservados'
+   header_title:o.display_name||p.display_name||d.header_title||legalName||'Entidade emitente',
+   legal_name:legalName,
+   tax_identifier:r.tax_identifier||p.tax_identifier||d.tax_identifier||'',
+   commercial_registration_number:r.commercial_registration_number||p.commercial_registration_number||'',
+   address_text:address||d.address_text||'',
+   contact_phone:r.contact_phone||d.contact_phone||p.contact_phone||'',
+   contact_email:r.contact_email||d.contact_email||p.contact_email||'',
+   website:r.website||d.website||p.website||'',
+   logo_url:d.logo_url||p.logo_url||p.logo_uri||p.logo_path||p.brand_logo_url||'',
+   footer_text:d.footer_text||'Documento emitido electronicamente · Todos os direitos reservados'
   };
  }
  async function printIssuedDocument(d){
