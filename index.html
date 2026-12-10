@@ -1478,7 +1478,7 @@ async function loadReceptionDocuments(){
   return {t,content};
  }
  async function previewDocumentCenter(){
-  try{const {t,content}=documentCenterPayload(),now=new Date().toISOString();await printIssuedDocument({document_code:t.document_code,document_number:'RASCUNHO — NÃO EMITIDO',issued_at:now,content_snapshot:{document_name:t.display_name,issued_at:now,template_config:t.template_config||{},paper_size:t.paper_size||'A4',orientation:t.orientation||'portrait',institution:{header_title:'Pré-visualização',footer_text:'RASCUNHO — NÃO EMITIDO'},content}})}catch(err){toast(err.message||'Não foi possível pré-visualizar.','error')}
+  try{const {t,content}=documentCenterPayload(),now=new Date().toISOString();await printIssuedDocument({id:null,draft_id:documentCenterDraftId||null,document_code:t.document_code,document_number:'RASCUNHO — NÃO EMITIDO',issued_at:now,content_snapshot:{document_name:t.display_name,issued_at:now,template_config:t.template_config||{},paper_size:t.paper_size||'A4',orientation:t.orientation||'portrait',institution:{header_title:'Pré-visualização',footer_text:'RASCUNHO — NÃO EMITIDO'},content}})}catch(err){toast(err.message||'Não foi possível pré-visualizar.','error')}
  }
  async function submitDocumentCenter(e){
   e.preventDefault();const btn=$('docCenterIssue');btn.disabled=true;
