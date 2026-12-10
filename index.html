@@ -1337,7 +1337,46 @@ async function loadReceptionDocuments(){
    const issuer=await loadDocumentIssuer(),w=window.open('','_blank');if(!w)throw new Error('Permita a abertura de janelas para imprimir.');
    const e=v=>String(v??'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
    const values=Object.entries(data.result_values||{}).map(([k,v])=>'<tr><td>'+e(k)+'</td><td>'+e(typeof v==='object'?JSON.stringify(v):v)+'</td></tr>').join('');
-   w.document.write('<!doctype html><html lang="pt"><meta charset="utf-8"><title>Relatório de diagnóstico</title><style>body{font:12px Arial;color:#203040;max-width:850px;margin:30px auto}header{border-bottom:4px solid #173b60;padding:16px 0;margin-bottom:20px}h1{color:#173b60;font-size:20px}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ddd}td:first-child{font-weight:bold}</style><header><h1>'+e(issuer.legal_name)+'</h1><div>NIF: '+e(issuer.tax_identifier)+' · '+e(issuer.address_text)+'<br>'+e(issuer.contact_phone)+' · '+e(issuer.contact_email)+'</div></header><h2>Relatório de diagnóstico</h2><p>Paciente: '+e(data.patient_name||'—')+' · Episódio: '+e(data.encounter_number||'—')+'</p><table>'+values+'</table><footer style="margin-top:30px;border-top:2px solid #173b60;padding-top:12px;text-align:center">Todos os direitos reservados · '+e(issuer.legal_name)+'</footer></html>');
+   w.document.write('<!doctype html><html lang="pt"><meta charset="utf-8"><title>Relatório de diagnóstico</title><style>body{font:12px Arial;color:#203040;max-width:850px;margin:30px auto}header{border-bottom:4px solid #173b60;padding:16px 0;margin-bottom:20px}h1{color:#173b60;font-size:20px}table{width:100%;border-collapse:collapse}td{padding:10px;border-bottom:1px solid #ddd}td:first-child{font-weight:bold}
+/* NOVA ERP — correcção de navegação móvel: apresentar todos os módulos sem scroll horizontal */
+@media(max-width:760px){
+ #appScreen .sidebar{
+  position:relative!important;
+  top:auto!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+ }
+ #appScreen .nav-section{
+  display:block!important;
+  margin:0 0 10px!important;
+ }
+ #appScreen .nav-label{
+  display:block!important;
+  margin:9px 2px 6px!important;
+  padding:0 5px 6px!important;
+ }
+ #appScreen .nav{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:6px!important;
+  overflow:visible!important;
+  padding:0!important;
+ }
+ #appScreen .nav button{
+  display:flex!important;
+  flex:initial!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:40px!important;
+  white-space:normal!important;
+  text-align:left!important;
+ }
+ #appScreen #configuredAreasNav{display:block!important}
+ #appScreen .sidebar-bottom{display:block!important}
+}
+</style><header><h1>'+e(issuer.legal_name)+'</h1><div>NIF: '+e(issuer.tax_identifier)+' · '+e(issuer.address_text)+'<br>'+e(issuer.contact_phone)+' · '+e(issuer.contact_email)+'</div></header><h2>Relatório de diagnóstico</h2><p>Paciente: '+e(data.patient_name||'—')+' · Episódio: '+e(data.encounter_number||'—')+'</p><table>'+values+'</table><footer style="margin-top:30px;border-top:2px solid #173b60;padding-top:12px;text-align:center">Todos os direitos reservados · '+e(issuer.legal_name)+'</footer></html>');
    w.document.close();w.focus();w.print();
   }catch(err){toast(err.message||'Não foi possível imprimir o relatório.','error');}
  }
