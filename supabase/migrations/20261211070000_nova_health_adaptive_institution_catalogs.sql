@@ -171,13 +171,11 @@ create table if not exists core.organization_specialties (
   updated_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint organization_specialties_scope_unique unique nulls not distinct (organization_id,specialty_code,facility_id),
   constraint organization_specialties_facility_org_fkey
     foreign key (facility_id,organization_id)
     references core.facilities(id,organization_id) on delete cascade
 );
-create unique index if not exists organization_specialties_scope_unique
-  on core.organization_specialties(organization_id,specialty_code,coalesce(facility_id,'00000000-0000-0000-0000-000000000000'::uuid));
-
 create index if not exists organization_specialties_org_enabled_idx
   on core.organization_specialties(organization_id,enabled,specialty_code);
 create index if not exists organization_business_models_org_idx
