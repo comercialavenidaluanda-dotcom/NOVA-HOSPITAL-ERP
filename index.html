@@ -2793,10 +2793,10 @@ async function receivePharmacyStock(e){
     supabase.schema('core').from('organization_registration_profiles').select('tax_identifier,commercial_registration_number,contact_email,contact_phone,address_line,city,province,website,registration_status').eq('organization_id',org()).maybeSingle(),
     supabase.schema('core').from('organization_capacity_profiles').select('institution_type,employee_count,size_band,facility_count,operating_model,service_lines,inpatient_enabled,planned_bed_capacity,estimated_daily_patients,onboarding_completed').eq('organization_id',org()).maybeSingle(),
     supabase.schema('documents').from('organization_document_settings').select('legal_name,tax_identifier,tax_regime,vat_registration_status,header_title,contact_email,contact_phone,website,agt_validation_status,fiscal_electronic_invoicing,saf_t_accounting_enabled,saf_t_invoice_enabled').eq('organization_id',org()).maybeSingle(),
-    supabase.schema('fiscal').from('agt_settings').select('environment,taxpayer_nif,legal_name,tax_regime,status,api_credentials_configured,producer_signing_key_configured,taxpayer_signing_key_configured,schema_version').eq('organization_id',org()).maybeSingle()
+    publicCall('api_agt_workspace',{p_organization_id:org()})
    ]);
-   for(const r of [orgRes,regRes,capRes,docRes,fiscalRes])if(r.error&&r.error.code!=='PGRST116')throw r.error;
-   const o=orgRes.data||{},r=regRes.data||{},c=capRes.data||{},d=docRes.data||{},a=fiscalRes.data||{};
+   for(const r of [orgRes,regRes,capRes,docRes])if(r.error&&r.error.code!=='PGRST116')throw r.error;
+   const o=orgRes.data||{},r=regRes.data||{},c=capRes.data||{},d=docRes.data||{},a=fiscalRes?.settings||{};
    const line=(label,value)=>'<div class="field"><label>'+label+'</label><div>'+esc(value===null||value===undefined||value===''?'Não configurado':String(value))+'</div></div>';
    host.innerHTML=
     '<h3>Entidade</h3><div class="form-grid">'+line('Denominação legal',o.legal_name)+line('Nome de apresentação',o.display_name)+line('País',o.country_code)+line('Moeda',o.default_currency)+line('Estado',o.status)+'</div>'+
