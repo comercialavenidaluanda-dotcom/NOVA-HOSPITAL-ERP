@@ -708,6 +708,10 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    input.checked=defaults.services.includes(input.value);
    input.dispatchEvent(new Event('change',{bubbles:true}));
   });
+  if(servicesRoot?.id==='serviceChoices'){
+   const inpatient=$('inpatientEnabled');
+   if(inpatient){inpatient.value=defaults.services.includes('inpatient')?'true':'false';inpatient.dispatchEvent(new Event('change',{bubbles:true}));}
+  }
  }
  async function submitInstitutionRegistration(e){
   e.preventDefault();const btn=$('registerBtn');btn.disabled=true;
@@ -3381,7 +3385,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('regFacilityCount').addEventListener('change',()=>{$('regOperatingModel').value=Number($('regFacilityCount').value)>1?'multi_facility':'single_facility'});
  $('adminEmail').addEventListener('input',()=>{$('contactEmail').value=$('contactEmail').value||$('adminEmail').value});
  $('businessActivityReg').addEventListener('change',()=>applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices')));
- $('businessActivity').addEventListener('change',()=>applyActivityDefaults($('businessActivity').value,$('institutionType'),$('serviceChoices')));
+ $('businessActivity')?.addEventListener('change',()=>applyActivityDefaults($('businessActivity').value,$('institutionType'),$('serviceChoices')));
  $('entityNatureReg').addEventListener('change',()=>{
   const isPublic=$('entityNatureReg').value==='public';
   if(isPublic){$('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;}
