@@ -823,7 +823,9 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    if(entityNature==='public'&&publicLevel==='not_applicable')throw new Error('Seleccione o âmbito da administração pública.');
    const specialties=[...document.querySelectorAll('#registrationSpecialties input:checked')].map(x=>x.value);
    if(!specialties.length)throw new Error('Seleccione pelo menos uma especialidade ou área clínica.');
+   const businessModelPrimary={fee_for_service:'private_pay',insurance_contract:'insurance_conventions',public_budget:'state_budget',mixed_funding:'mixed_funding',subscription:'corporate_contracts',donor_funded:'donations_subsidies',grant_funded:'program_project_funding',internal_cost_center:'public_own_revenue',other:'mixed_funding'}[$('businessModelReg').value];
    const businessModels=[...document.querySelectorAll('#registrationBusinessModels input:checked')].map(x=>x.value);
+   if(businessModelPrimary&&businessModels.includes(businessModelPrimary))businessModels.sort((a,b)=>a===businessModelPrimary?-1:b===businessModelPrimary?1:0);
    if(!businessModels.length)throw new Error('Seleccione pelo menos um modelo de receita ou financiamento.');
    const natureMap={private:'private',public:'public',public_private:'public_private_partnership',nonprofit:'non_profit',faith_based:'non_profit',cooperative:'non_profit'};
    const activity=$('businessActivityReg').value;
