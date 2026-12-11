@@ -3467,13 +3467,63 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
   finally{if(btn)btn.disabled=false}
  }
 
+ async function showPasswordSecurityNotice(){
+  const status=await call('core','get_my_password_security_status',{});
+  if(!status||status.status==='current')return;
+  const expired=status.password_update_required===true;
+  const days=Math.max(0,Number(status.days_remaining)||0);
+  const overlay=document.createElement('div');
+  overlay.id='novaPasswordRotationOverlay';
+  overlay.style.cssText='position:fixed;inset:0;z-index:999999;background:rgba(4,15,28,.78);display:grid;place-items:center;padding:18px;';
+  overlay.innerHTML=`
+   <section role="dialog" aria-modal="true" aria-labelledby="novaPasswordRotationTitle" style="width:min(100%,480px);background:#fff;color:#17283b;border-radius:18px;padding:24px;box-shadow:0 24px 80px #0005;font-family:inherit">
+    <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:#0b7a53;text-transform:uppercase">Segurança da conta</div>
+    <h2 id="novaPasswordRotationTitle" style="margin:8px 0 10px;font-size:23px"> ${expired?'Actualização obrigatória da palavra-passe':'A palavra-passe está próxima do prazo'} </h2>
+    <p style="font-size:14px;line-height:1.55;color:#526174;margin:0 0 16px">${expired?'O prazo de validade terminou. Actualize a palavra-passe para continuar a utilizar o NOVA HOSPITAL ERP.':'A palavra-passe deverá ser actualizada dentro de '+days+' dia(s), de acordo com a política de segurança da instituição.'}</p>
+    <form id="novaPasswordRotationForm" style="display:grid;gap:10px">
+     <label style="font-size:12px;font-weight:700">Palavra-passe actual<input id="novaPasswordCurrent" type="password" autocomplete="current-password" required style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid #cbd5e1;border-radius:9px"></label>
+     <label style="font-size:12px;font-weight:700">Nova palavra-passe<input id="novaPasswordNew" type="password" autocomplete="new-password" minlength="12" required style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid #cbd5e1;border-radius:9px"></label>
+     <label style="font-size:12px;font-weight:700">Confirmar nova palavra-passe<input id="novaPasswordConfirm" type="password" autocomplete="new-password" minlength="12" required style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid #cbd5e1;border-radius:9px"></label>
+     <div id="novaPasswordRotationError" role="alert" style="display:none;color:#9b1c1c;background:#fff0f0;padding:10px;border-radius:8px;font-size:12px"></div>
+     <button type="submit" style="border:0;border-radius:10px;background:#087a55;color:#fff;padding:13px;font-weight:800;cursor:pointer">Actualizar palavra-passe</button>
+     ${expired?'':'<button id="novaPasswordRotationLater" type="button" style="border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#334155;padding:11px;font-weight:700;cursor:pointer">Lembrar mais tarde</button>'}
+    </form>
+    <p style="font-size:11px;color:#64748b;margin:12px 0 0">Utilize uma palavra-passe exclusiva com pelo menos 12 caracteres. Nunca reutilize palavras-passe anteriores.</p>
+   </section>`;
+  document.body.appendChild(overlay);
+  const form=overlay.querySelector('#novaPasswordRotationForm');
+  const errorBox=overlay.querySelector('#novaPasswordRotationError');
+  form.addEventListener('submit',async event=>{
+   event.preventDefault();
+   const current=overlay.querySelector('#novaPasswordCurrent').value;
+   const next=overlay.querySelector('#novaPasswordNew').value;
+   const confirm=overlay.querySelector('#novaPasswordConfirm').value;
+   errorBox.style.display='none';
+   if(next.length<12){errorBox.textContent='A nova palavra-passe deve ter pelo menos 12 caracteres.';errorBox.style.display='block';return;}
+   if(next!==confirm){errorBox.textContent='A confirmação não corresponde à nova palavra-passe.';errorBox.style.display='block';return;}
+   if(next===current){errorBox.textContent='Escolha uma palavra-passe diferente da actual.';errorBox.style.display='block';return;}
+   const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='A actualizar…';
+   try{
+    const {error}=await supabase.auth.updateUser({password:next,current_password:current});
+    if(error)throw error;
+    overlay.remove();
+    toast('Palavra-passe actualizada. A alteração será confirmada pelo registo de segurança do Supabase.');
+    await supabase.auth.refreshSession();
+   }catch(err){
+    errorBox.textContent=err?.message||'Não foi possível actualizar a palavra-passe. Verifique a palavra-passe actual e tente novamente.';
+    errorBox.style.display='block';submit.disabled=false;submit.textContent='Actualizar palavra-passe';
+   }
+  });
+  const later=overlay.querySelector('#novaPasswordRotationLater');
+  if(later)later.addEventListener('click',()=>overlay.remove());
+ }
  async function startApp(preferredOrganizationId=null){
   currentUser=(await supabase.auth.getUser()).data.user;if(!currentUser){setScreen('loginScreen');return;}
   const registration=await finishPendingInstitutionRegistration(currentUser);
   currentUser=(await supabase.auth.getUser()).data.user;
   await loadOrganizations(preferredOrganizationId||registration?.organization_id||null);
   await loadBlueprint().catch(()=>null);
-  $('userEmail').textContent=currentUser.email||'';$('avatar').textContent=(currentUser.email||'N').charAt(0).toUpperCase();$('connectionState').textContent='Sessão autenticada';setScreen('appScreen');renderConfiguredAreasNav();navigate('overview');
+  $('userEmail').textContent=currentUser.email||'';$('avatar').textContent=(currentUser.email||'N').charAt(0).toUpperCase();$('connectionState').textContent='Sessão autenticada';setScreen('appScreen');await showPasswordSecurityNotice().catch(err=>console.warn('Política de palavra-passe indisponível:',err));renderConfiguredAreasNav();navigate('overview');
  }
  $('brandJoinBtn').addEventListener('click',()=>{$('showRegister').click();$('registerForm').scrollIntoView({behavior:'smooth',block:'start'});});
  $('promoTriggerBtn').addEventListener('click',()=>{$('showRegister').click();$('registerForm').scrollIntoView({behavior:'smooth',block:'start'});});
