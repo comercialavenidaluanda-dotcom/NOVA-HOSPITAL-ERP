@@ -497,8 +497,7 @@ begin
   raise exception 'Acção não reconhecida.' using errcode='22023';
  end if;
 end;
-$function$
-
+$function$;
 revoke all on function public.api_budget_payment_order_workflow(text,uuid,uuid,uuid,numeric,text,text,text,text,date,text,text) from public, anon;
 grant execute on function public.api_budget_payment_order_workflow(text,uuid,uuid,uuid,numeric,text,text,text,text,date,text,text) to authenticated;
 CREATE OR REPLACE FUNCTION public.api_budget_execution_workspace(p_organization_id uuid)
