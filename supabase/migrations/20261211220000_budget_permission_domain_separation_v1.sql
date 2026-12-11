@@ -9,12 +9,8 @@ ALTER POLICY budget_adjustments_read ON budget.appropriation_adjustments
       OR core.has_org_permission(organization_id,'budget.approve')
       OR core.has_org_permission(organization_id,'budget.pay'));
 ALTER POLICY budget_adjustments_update ON budget.appropriation_adjustments
-  USING (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'))
-  WITH CHECK (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'));
+  USING (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'))
+  WITH CHECK (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'));
 
 ALTER POLICY budget_appropriations_insert ON budget.appropriations
   WITH CHECK (core.has_org_permission(organization_id,'budget.manage') AND created_by = auth.uid());
@@ -39,12 +35,8 @@ ALTER POLICY budget_commitments_read ON budget.commitments
       OR core.has_org_permission(organization_id,'budget.approve')
       OR core.has_org_permission(organization_id,'budget.pay'));
 ALTER POLICY budget_commitments_update ON budget.commitments
-  USING (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'))
-  WITH CHECK (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'));
+  USING (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'))
+  WITH CHECK (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'));
 
 ALTER POLICY budget_expenditures_insert ON budget.expenditures
   WITH CHECK (core.has_org_permission(organization_id,'budget.manage') AND created_by = auth.uid());
@@ -69,12 +61,8 @@ ALTER POLICY budget_funding_receipts_read ON budget.funding_receipts
       OR core.has_org_permission(organization_id,'budget.approve')
       OR core.has_org_permission(organization_id,'budget.pay'));
 ALTER POLICY budget_funding_receipts_update ON budget.funding_receipts
-  USING (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'))
-  WITH CHECK (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'));
+  USING (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'))
+  WITH CHECK (core.has_org_permission(organization_id,'budget.manage') OR core.has_org_permission(organization_id,'budget.approve'));
 
 ALTER POLICY budget_funding_sources_insert ON budget.funding_sources
   WITH CHECK (core.has_org_permission(organization_id,'budget.manage') AND created_by = auth.uid());
@@ -84,12 +72,8 @@ ALTER POLICY budget_funding_sources_read ON budget.funding_sources
       OR core.has_org_permission(organization_id,'budget.approve')
       OR core.has_org_permission(organization_id,'budget.pay'));
 ALTER POLICY budget_funding_sources_update ON budget.funding_sources
-  USING (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'))
-  WITH CHECK (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'));
+  USING (core.has_org_permission(organization_id,'budget.manage'))
+  WITH CHECK (core.has_org_permission(organization_id,'budget.manage'));
 
 ALTER POLICY budget_payment_orders_insert ON budget.payment_orders
   WITH CHECK (core.has_org_permission(organization_id,'budget.manage') AND created_by = auth.uid());
@@ -114,12 +98,8 @@ ALTER POLICY budget_programs_read ON budget.programs
       OR core.has_org_permission(organization_id,'budget.approve')
       OR core.has_org_permission(organization_id,'budget.pay'));
 ALTER POLICY budget_programs_update ON budget.programs
-  USING (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'))
-  WITH CHECK (core.has_org_permission(organization_id,'budget.manage')
-      OR core.has_org_permission(organization_id,'budget.approve')
-      OR core.has_org_permission(organization_id,'budget.pay'));
+  USING (core.has_org_permission(organization_id,'budget.manage'))
+  WITH CHECK (core.has_org_permission(organization_id,'budget.manage'));
 ALTER POLICY budget_workflow_events_insert ON budget.workflow_events
   WITH CHECK ((core.has_org_permission(organization_id,'budget.manage')
       OR core.has_org_permission(organization_id,'budget.approve')
