@@ -2343,7 +2343,13 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const catalogCodes=[...new Set([...configured,...hospitalCatalogModules,...managementModules])];
   const selected=activeModuleFilter?catalogCodes.filter(x=>x===activeModuleFilter):catalogCodes;
   const items=selected.map(code=>({code,meta:labels[code]||['▦',code,'Área institucional configurada.','Configuração por validar']}));
-  const title=institutionBlueprint?.institution_type==='hospital'?'Módulos do Hospital':'Módulos da Instituição';
+  const activityNames={general_hospital:'Hospital geral',primary_health_center:'Centro de saúde',general_clinic:'Clínica geral',dental_clinic:'Clínica dentária',orthopedics_clinic:'Clínica de ortopedia',psychology_clinic:'Clínica de psicologia',psychiatry_clinic:'Clínica de psiquiatria',medical_office:'Consultório médico',polyclinic:'Policlínica',clinical_laboratory:'Laboratório clínico',imaging_center:'Centro de imagiologia',maternity:'Maternidade',rehabilitation_center:'Centro de reabilitação',day_surgery:'Unidade de cirurgia de ambulatório',home_care:'Prestador de cuidados domiciliários',health_network:'Rede de saúde',health_administration:'Administração de saúde',health_supplier:'Fornecedor de saúde'};
+  const activityName=activityNames[institutionBlueprint?.business_activity];
+  const title=activityName?'Módulos · '+activityName:(institutionBlueprint?.institution_type==='hospital'?'Módulos do Hospital':'Módulos da Instituição');
+  if(institutionBlueprint?.entity_nature==='public'){
+   labels.accounting=['▧','Contabilidade pública','Plano de contas, execução orçamental, cabimentação, compromissos, despesas e prestação de contas.','Área contabilística existente · parametrização pública por validar'];
+   labels.finance=['＄','Gestão financeira pública','Dotações, receitas próprias, transferências, pagamentos e controlo financeiro.','Área financeira existente · parametrização pública por validar'];
+  }
   const activeCount=items.filter(x=>!/(desenvolvimento|validar)/i.test(x.meta[3])).length;
   const cards=items.map(x=>{
    const m=x.meta,ready=!/(desenvolvimento|validar)/i.test(m[3]);
