@@ -528,6 +528,18 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
         <div class="field"><label for="publicLevelReg">ÂMBITO DA ADMINISTRAÇÃO PÚBLICA</label><select id="publicLevelReg"><option value="not_applicable" selected>Não aplicável / entidade privada</option><option value="national">Nacional / Central</option><option value="provincial">Provincial</option><option value="municipal">Municipal</option><option value="autonomous">Autónoma</option><option value="public_enterprise">Empresa pública</option></select></div>
         <div class="field"><label for="parentOrganizationReg">TUTELA / GRUPO / ENTIDADE-MÃE</label><input id="parentOrganizationReg" maxlength="200" placeholder="Ministério, Governo Provincial, grupo empresarial..."></div><div class="field"><label><input id="publicServiceContractReg" type="checkbox"> Possui contrato de prestação de serviços com entidade pública</label></div>
       </div>
+      <div class="form-grid">
+        <div class="field"><label for="establishmentTypeReg">TIPO DE ESTABELECIMENTO *</label><select id="establishmentTypeReg" required>
+          <option value="hospital">Hospital</option><option value="health_center">Centro de saúde</option><option value="health_post">Posto de saúde</option><option value="general_clinic" selected>Clínica geral</option><option value="specialty_clinic">Clínica especializada</option><option value="polyclinic">Policlínica</option><option value="medical_office">Consultório médico</option><option value="laboratory">Laboratório</option><option value="imaging_center">Centro de imagiologia</option><option value="diagnostic_center">Centro de diagnóstico</option><option value="maternity">Maternidade</option><option value="mental_health_center">Centro de saúde mental</option><option value="rehabilitation_center">Centro de reabilitação</option><option value="day_surgery">Centro de cirurgia de ambulatório</option><option value="home_care_provider">Prestador de cuidados domiciliários</option><option value="health_network">Grupo ou rede de unidades</option><option value="occupational_health_provider">Medicina do trabalho</option><option value="other">Outro</option>
+        </select></div>
+      </div>
+      <div id="publicGovernanceFields" class="form-grid hidden">
+        <div class="section-kicker">ENQUADRAMENTO DA ENTIDADE PÚBLICA / PARCERIA PÚBLICO-PRIVADA</div>
+        <div class="field"><label for="publicSupervisingEntityReg">ENTIDADE DE TUTELA / SUPERVISÃO</label><input id="publicSupervisingEntityReg" maxlength="200" placeholder="Ministério, Governo Provincial ou órgão de tutela"></div>
+        <div class="field"><label for="publicBudgetUnitCodeReg">CÓDIGO DA UNIDADE ORÇAMENTAL</label><input id="publicBudgetUnitCodeReg" maxlength="80" placeholder="Código oficial, se aplicável"></div>
+        <div class="field"><label for="administrativeAutonomyReg">AUTONOMIA ADMINISTRATIVA</label><select id="administrativeAutonomyReg"><option value="not_applicable">Não aplicável</option><option value="dependent">Dependente</option><option value="autonomous">Autónoma</option><option value="shared">Partilhada</option></select></div>
+        <div class="field"><label for="financialAutonomyReg">AUTONOMIA FINANCEIRA</label><select id="financialAutonomyReg"><option value="not_applicable">Não aplicável</option><option value="dependent">Dependente</option><option value="limited">Limitada</option><option value="autonomous">Autónoma</option><option value="shared">Partilhada</option></select></div>
+      </div>
       <div class="field"><label>FONTES DE FINANCIAMENTO</label><div class="service-grid" id="fundingSourcesReg">
         <label><input type="checkbox" value="patient_payments" checked> Pagamentos dos utentes</label><label><input type="checkbox" value="state_budget"> Orçamento do Estado</label><label><input type="checkbox" value="insurance"> Seguradoras</label><label><input type="checkbox" value="donations"> Doações</label><label><input type="checkbox" value="grants"> Subvenções / projectos</label><label><input type="checkbox" value="private_investment"> Investimento privado</label><label><input type="checkbox" value="institutional_transfers"> Transferências institucionais</label><label><input type="checkbox" value="other"> Outras fontes</label>
       </div></div>
@@ -710,31 +722,32 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
  function slugify(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80)}
  function institutionDefaultsForActivity(activity){
   const map={
-   general_hospital:{type:'hospital',services:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy']},
-   primary_health_center:{type:'clinic',services:['outpatient','emergency','pediatrics','pharmacy']},
-   general_clinic:{type:'clinic',services:['outpatient']},
-   dental_clinic:{type:'clinic',services:['outpatient']},
-   orthopedics_clinic:{type:'clinic',services:['outpatient','surgery','rehabilitation']},
-   psychology_clinic:{type:'psychology_clinic',services:['outpatient','psychology']},
-   psychiatry_clinic:{type:'clinic',services:['outpatient','psychology']},
-   medical_office:{type:'medical_office',services:['outpatient']},
-   polyclinic:{type:'polyclinic',services:['outpatient','emergency','laboratory','imaging','pharmacy']},
-   clinical_laboratory:{type:'diagnostic_center',services:['laboratory']},
-   imaging_center:{type:'diagnostic_center',services:['imaging']},
-   maternity:{type:'maternity',services:['outpatient','inpatient','maternity','pediatrics']},
-   rehabilitation_center:{type:'rehabilitation_center',services:['outpatient','rehabilitation']},
-   day_surgery:{type:'day_surgery',services:['outpatient','surgery']},
-   home_care:{type:'other',services:['home_care']},
-   health_network:{type:'hospital_network',services:['outpatient']},
-   health_administration:{type:'other',services:['outpatient']},
-   health_supplier:{type:'other',services:['outpatient']},
-   other_health_service:{type:'other',services:['outpatient']}
+   general_hospital:{type:'hospital',establishment:'hospital',services:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy']},
+   primary_health_center:{type:'clinic',establishment:'health_center',services:['outpatient','emergency','pediatrics','pharmacy']},
+   general_clinic:{type:'clinic',establishment:'general_clinic',services:['outpatient']},
+   dental_clinic:{type:'clinic',establishment:'specialty_clinic',services:['outpatient']},
+   orthopedics_clinic:{type:'clinic',establishment:'specialty_clinic',services:['outpatient','surgery','rehabilitation']},
+   psychology_clinic:{type:'psychology_clinic',establishment:'mental_health_center',services:['outpatient','psychology']},
+   psychiatry_clinic:{type:'clinic',establishment:'mental_health_center',services:['outpatient','psychology']},
+   medical_office:{type:'medical_office',establishment:'medical_office',services:['outpatient']},
+   polyclinic:{type:'polyclinic',establishment:'polyclinic',services:['outpatient','emergency','laboratory','imaging','pharmacy']},
+   clinical_laboratory:{type:'diagnostic_center',establishment:'laboratory',services:['laboratory']},
+   imaging_center:{type:'diagnostic_center',establishment:'imaging_center',services:['imaging']},
+   maternity:{type:'maternity',establishment:'maternity',services:['outpatient','inpatient','maternity','pediatrics']},
+   rehabilitation_center:{type:'rehabilitation_center',establishment:'rehabilitation_center',services:['outpatient','rehabilitation']},
+   day_surgery:{type:'day_surgery',establishment:'day_surgery',services:['outpatient','surgery']},
+   home_care:{type:'other',establishment:'home_care_provider',services:['home_care']},
+   health_network:{type:'hospital_network',establishment:'health_network',services:['outpatient']},
+   health_administration:{type:'other',establishment:'other',services:['outpatient']},
+   health_supplier:{type:'other',establishment:'other',services:['outpatient']},
+   other_health_service:{type:'other',establishment:'other',services:['outpatient']}
   };
   return map[activity]||map.general_clinic;
  }
- function applyActivityDefaults(activity, typeSelect, servicesRoot){
+ function applyActivityDefaults(activity, typeSelect, servicesRoot, establishmentSelect){
   const defaults=institutionDefaultsForActivity(activity);
   if(typeSelect)typeSelect.value=defaults.type;
+  if(establishmentSelect)establishmentSelect.value=defaults.establishment||'other';
   if(servicesRoot)servicesRoot.querySelectorAll('input[type="checkbox"]').forEach(input=>{
    input.checked=defaults.services.includes(input.value);
    input.dispatchEvent(new Event('change',{bubbles:true}));
@@ -761,7 +774,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    if(!fundingSources.length)throw new Error('Seleccione pelo menos uma fonte de financiamento.');
    const publicLevel=$('publicLevelReg').value;
    if(entityNature==='public'&&publicLevel==='not_applicable')throw new Error('Seleccione o âmbito da administração pública.');
-   const payload={legal_name:$('legalName').value.trim(),display_name:$('displayName').value.trim(),slug:slugify($('orgSlug').value||$('displayName').value),tax_identifier:$('taxIdentifier').value.trim(),commercial_registration_number:$('commercialNumber').value.trim()||null,contact_email:$('contactEmail').value.trim().toLowerCase(),contact_phone:$('contactPhone').value.trim(),address_line:$('addressLine').value.trim(),city:$('city').value.trim(),province:$('province').value.trim()||null,website:$('website').value.trim()||null,administrator_full_name:$('adminFullName').value.trim(),administrator_job_title:$('adminJobTitle').value.trim()||null,administrator_email:email,country_code:country,institution_type:$('institutionTypeReg').value,employee_count:Number($('regEmployeeCount').value),facility_count:facilityCount,operating_model:operatingModel,service_lines:services,inpatient_enabled:inpatient,planned_bed_capacity:inpatient?Number(bedValue):null,estimated_daily_patients:Number($('regDailyPatients').value)||null,configuration_notes:$('regNotes').value.trim()||null,commercial_selection:{plan_code:document.querySelector('#registrationPlans input[name="registrationPlan"]:checked')?.value||'essential',add_on_modules:[...document.querySelectorAll('#registrationAddons input:checked')].map(x=>x.value)},business_profile:{entity_nature:entityNature,business_activity:$('businessActivityReg').value,legal_form:$('legalFormReg').value,business_model:$('businessModelReg').value,funding_sources:fundingSources,public_administration_level:entityNature==='public'?publicLevel:(publicLevel==='not_applicable'?null:publicLevel),parent_organization_name:$('parentOrganizationReg').value.trim()||null,public_service_contract:$('publicServiceContractReg').checked}};
+   const payload={legal_name:$('legalName').value.trim(),display_name:$('displayName').value.trim(),slug:slugify($('orgSlug').value||$('displayName').value),tax_identifier:$('taxIdentifier').value.trim(),commercial_registration_number:$('commercialNumber').value.trim()||null,contact_email:$('contactEmail').value.trim().toLowerCase(),contact_phone:$('contactPhone').value.trim(),address_line:$('addressLine').value.trim(),city:$('city').value.trim(),province:$('province').value.trim()||null,website:$('website').value.trim()||null,administrator_full_name:$('adminFullName').value.trim(),administrator_job_title:$('adminJobTitle').value.trim()||null,administrator_email:email,country_code:country,institution_type:$('institutionTypeReg').value,employee_count:Number($('regEmployeeCount').value),facility_count:facilityCount,operating_model:operatingModel,service_lines:services,inpatient_enabled:inpatient,planned_bed_capacity:inpatient?Number(bedValue):null,estimated_daily_patients:Number($('regDailyPatients').value)||null,configuration_notes:$('regNotes').value.trim()||null,commercial_selection:{plan_code:document.querySelector('#registrationPlans input[name="registrationPlan"]:checked')?.value||'essential',add_on_modules:[...document.querySelectorAll('#registrationAddons input:checked')].map(x=>x.value)},business_profile:{entity_nature:entityNature,business_activity:$('businessActivityReg').value,legal_form:$('legalFormReg').value,business_model:$('businessModelReg').value,funding_sources:fundingSources,public_administration_level:entityNature==='public'?publicLevel:(publicLevel==='not_applicable'?null:publicLevel),institutional_nature:({public:'public',private:'private',public_private:'public_private_partnership',nonprofit:'non_profit',faith_based:'faith_based',cooperative:'cooperative'})[entityNature],establishment_type:$('establishmentTypeReg').value,public_supervising_entity:$('publicSupervisingEntityReg').value.trim()||null,public_budget_unit_code:$('publicBudgetUnitCodeReg').value.trim()||null,administrative_autonomy:entityNature==='public'||entityNature==='public_private'?$('administrativeAutonomyReg').value:null,financial_autonomy:entityNature==='public'||entityNature==='public_private'?$('financialAutonomyReg').value:null,parent_organization_name:$('parentOrganizationReg').value.trim()||null,public_service_contract:$('publicServiceContractReg').checked}};
    const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:payload.administrator_full_name,pending_organization_registration:payload},emailRedirectTo:window.location.origin+window.location.pathname}});
    if(error)throw error;
    if(data.session&&data.user?.email_confirmed_at){const result=await finishPendingInstitutionRegistration(data.user);await startApp(result?.organization_id||null);toast('Conta institucional criada com sucesso.');}
@@ -3471,13 +3484,36 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
 
  $('regFacilityCount').addEventListener('change',()=>{$('regOperatingModel').value=Number($('regFacilityCount').value)>1?'multi_facility':'single_facility'});
  $('adminEmail').addEventListener('input',()=>{$('contactEmail').value=$('contactEmail').value||$('adminEmail').value});
- $('businessActivityReg').addEventListener('change',()=>applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices')));
+ $('businessActivityReg').addEventListener('change',()=>applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices'),$('establishmentTypeReg')));
+ applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices'),$('establishmentTypeReg'));
  $('businessActivity')?.addEventListener('change',()=>applyActivityDefaults($('businessActivity').value,$('institutionType'),$('serviceChoices')));
- $('entityNatureReg').addEventListener('change',()=>{
-  const isPublic=$('entityNatureReg').value==='public';
-  if(isPublic){$('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;}
-  else if($('entityNatureReg').value==='private'){$('legalFormReg').value='limited_company';$('businessModelReg').value='fee_for_service';if($('publicLevelReg').value!=='not_applicable')$('publicLevelReg').value='not_applicable';}
- });
+ function syncRegistrationEntityNature(){
+  const nature=$('entityNatureReg').value,isPublic=nature==='public',isPublicPrivate=nature==='public_private';
+  $('publicGovernanceFields').classList.toggle('hidden',!isPublic&&!isPublicPrivate);
+  if(isPublic){
+   $('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';
+   if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';
+   document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;
+   $('administrativeAutonomyReg').value='dependent';$('financialAutonomyReg').value='dependent';
+  }else if(isPublicPrivate){
+   $('legalFormReg').value='public_limited_company';$('businessModelReg').value='mixed_funding';
+   document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;
+   document.querySelector('#fundingSourcesReg input[value="private_investment"]').checked=true;
+   $('administrativeAutonomyReg').value='shared';$('financialAutonomyReg').value='shared';
+  }else if(nature==='private'){
+   $('legalFormReg').value='limited_company';$('businessModelReg').value='fee_for_service';
+   $('publicLevelReg').value='not_applicable';
+   $('administrativeAutonomyReg').value='not_applicable';$('financialAutonomyReg').value='not_applicable';
+  }else if(nature==='nonprofit'){
+   $('legalFormReg').value='association';$('businessModelReg').value='donor_funded';
+  }else if(nature==='faith_based'){
+   $('legalFormReg').value='faith_entity';$('businessModelReg').value='donor_funded';
+  }else if(nature==='cooperative'){
+   $('legalFormReg').value='cooperative';$('businessModelReg').value='mixed_funding';
+  }
+ }
+ $('entityNatureReg').addEventListener('change',syncRegistrationEntityNature);
+ syncRegistrationEntityNature();
  $('registerForm').addEventListener('submit',async e=>{try{supabase=client();await submitInstitutionRegistration(e)}catch(err){e.preventDefault();toast(err.message,'error')}});
  
  $('forgotBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email){toast('Introduza primeiro o seu email.','error');return}try{supabase=client();const {error}=await supabase.auth.resetPasswordForEmail(email);if(error)throw error;toast('Se o email estiver registado, receberá as instruções de recuperação.')}catch(err){toast(err.message,'error')}});
