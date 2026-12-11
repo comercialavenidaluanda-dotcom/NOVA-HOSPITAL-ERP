@@ -2336,6 +2336,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    intelligence:['▥','Indicadores e Business Intelligence','Painel executivo, indicadores operacionais e análise da actividade hospitalar.','Painel de indicadores disponível']
   };
   const configured=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
+  configured.push(...adaptiveActivityModuleCodes(institutionBlueprint?.business_activity));
   if(institutionBlueprint?.institution_type==='hospital'&&!configured.includes('nursing'))configured.push('nursing');
   const managementModules=['accounting','finance','staff','security','intelligence'];
   const hospitalCatalogModules=institutionBlueprint?.institution_type==='hospital'?['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence']:[];
@@ -3229,6 +3230,30 @@ function bindPage(){
   renderConfiguredAreasNav();
   return institutionBlueprint;
  }
+ function adaptiveActivityModuleCodes(activity){
+  const map={
+   general_hospital:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','nursing','diagnostics'],
+   primary_health_center:['outpatient','emergency','pediatrics','nursing','pharmacy'],
+   general_clinic:['outpatient'],
+   dental_clinic:['outpatient'],
+   orthopedics_clinic:['outpatient','rehabilitation'],
+   psychology_clinic:['outpatient','psychology'],
+   psychiatry_clinic:['outpatient','psychology'],
+   medical_office:['outpatient'],
+   polyclinic:['outpatient','emergency','laboratory','imaging','pharmacy'],
+   clinical_laboratory:['laboratory','diagnostics'],
+   imaging_center:['imaging','diagnostics'],
+   maternity:['outpatient','inpatient','maternity','pediatrics','nursing'],
+   rehabilitation_center:['outpatient','rehabilitation'],
+   day_surgery:['outpatient','surgery'],
+   home_care:['home_care','nursing'],
+   health_network:['outpatient'],
+   health_administration:['outpatient'],
+   health_supplier:[],
+   other_health_service:[]
+  };
+  return map[activity]||[];
+ }
  function renderConfiguredAreasNav(){
   const host=$('configuredAreasNav');if(!host)return;
   const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem',diagnostics:'Diagnóstico e exames',accounting:'Contabilidade',finance:'Gestão financeira e facturação',staff:'Recursos humanos e profissionais',security:'Segurança, auditoria e conformidade',intelligence:'Indicadores e Business Intelligence'};
@@ -3238,8 +3263,9 @@ function bindPage(){
   const configured=Array.isArray(institutionBlueprint?.service_lines)?institutionBlueprint.service_lines:[];
   // Se o perfil foi carregado, apresentar apenas os serviços contratados/configurados.
   // Se o RPC falhar, manter o catálogo visível para não esconder funcionalidades por erro transitório.
+  const activityModules=adaptiveActivityModuleCodes(institutionBlueprint?.business_activity);
   const availableCodes=institutionBlueprint
-   ?[...new Set([...configured,...(institutionBlueprint.institution_type==='hospital'?['nursing']:[]),...managementModules])]
+   ?[...new Set([...configured,...activityModules,...(institutionBlueprint.institution_type==='hospital'?['nursing']:[]),...managementModules])]
    :hospitalCatalog;
   const uniqueCodes=availableCodes.filter(code=>hospitalCatalog.includes(code)&&!routesAlreadyInMainMenu.has(code));
   host.innerHTML='<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS, OPERACIONAIS E DE GESTÃO</div><nav class="nav" aria-label="Módulos clínicos, operacionais e de gestão">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>';
