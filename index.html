@@ -3499,6 +3499,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
   const isPublic=$('entityNatureReg').value==='public';
   if(isPublic){$('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;}
   else if($('entityNatureReg').value==='private'){$('legalFormReg').value='limited_company';$('businessModelReg').value='fee_for_service';if($('publicLevelReg').value!=='not_applicable')$('publicLevelReg').value='not_applicable';}
+  applyAdaptiveBusinessModelDefaults();
  });
  $('registerForm').addEventListener('submit',async e=>{try{supabase=client();await submitInstitutionRegistration(e)}catch(err){e.preventDefault();toast(err.message,'error')}});
  
