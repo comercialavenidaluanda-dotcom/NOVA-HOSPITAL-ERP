@@ -645,7 +645,7 @@ begin
 
   return v_result;
 end;
-$function$
+$function$;
 
 
 -- The workflow APIs below are the only authorised write path for these records.
