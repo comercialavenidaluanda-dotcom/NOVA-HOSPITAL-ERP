@@ -2337,7 +2337,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   };
   const configured=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
   if(institutionBlueprint?.institution_type==='hospital'&&!configured.includes('nursing'))configured.push('nursing');
-  const managementModules=institutionBlueprint?.institution_type==='hospital'?['diagnostics','accounting','finance','staff','security','intelligence']:[];
+  const managementModules=['accounting','finance','staff','security','intelligence'];
   const hospitalCatalogModules=institutionBlueprint?.institution_type==='hospital'?['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence']:[];
   const catalogCodes=[...new Set([...configured,...hospitalCatalogModules,...managementModules])];
   const selected=activeModuleFilter?catalogCodes.filter(x=>x===activeModuleFilter):catalogCodes;
