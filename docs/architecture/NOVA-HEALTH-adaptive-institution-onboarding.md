@@ -177,4 +177,26 @@ Não assumir que todas as instituições públicas têm o mesmo regime. O cadast
 
 ## 9. Estado desta entrega
 
-Esta alteração é uma especificação de arquitectura na branch `feature/nova-health-adaptive-onboarding`. Não altera ainda a base de dados, o formulário activo, a branch `main` nem a implantação Vercel. A implementação de schema e código deve ser feita em commits pequenos, com migração SQL correspondente, revisão de dependências e testes antes de qualquer publicação.
+### Implementado na branch de desenvolvimento
+- Migration aditiva `supabase/migrations/20261211070000_nova_health_adaptive_institution_catalogs.sql`.
+- Catálogos de natureza institucional, tipos de estabelecimento, especialidades e modelos de negócio.
+- Tabelas de configuração institucional, modelos financeiros e especialidades por organização/unidade.
+- RLS e políticas de leitura/gestão por permissões institucionais.
+- Formulário de adesão actualizado com natureza, tipo de estabelecimento, especialidades, modelos de financiamento e campos de tutela/autonomia para entidades públicas.
+- Compatibilidade com o RPC de registo existente através do mapeamento dos novos tipos para os códigos legados aceites pelo backend actual.
+- Persistência do perfil adaptativo após confirmação do email e criação da organização.
+
+### Verificações efectuadas
+- A migration foi executada em transacção de ensaio terminada com `ROLLBACK`; o SQL foi aceite pelo PostgreSQL 17.
+- Verificação posterior confirmou que nenhuma das sete novas tabelas ficou persistida no projecto Supabase.
+- O JavaScript inline do `index.html` passou a validação sintáctica.
+- Não foram alteradas tabelas existentes, constraints legadas, dados de instituições, funções de registo existentes ou a branch `main`.
+
+### Limitações / próximos passos
+- A migration ainda não foi aplicada ao projecto Supabase.
+- O formulário e a persistência adaptativa estão na branch de desenvolvimento e não estão publicados na Vercel.
+- Falta executar testes autenticados de ponta a ponta para instituição privada, pública, PPP, várias especialidades, repetição segura após falha e isolamento multi-tenant.
+- Falta carregar e testar as novas tabelas no ambiente de homologação antes de qualquer merge ou deploy.
+- A configuração de módulos especializados deve ser ligada aos módulos reais apenas depois de validar cada workflow; a selecção de uma especialidade não declara automaticamente que todas as funcionalidades clínicas dessa especialidade já estão concluídas.
+
+Esta entrega é uma implementação preparada para revisão, ainda não uma activação operacional em produção.
