@@ -685,8 +685,17 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   return chosen;
  }
  async function persistAdaptiveInstitutionConfiguration(organizationId,pending){
+  const business= pending.business_profile||{};
   const profile={
    organization_id:organizationId,
+   entity_nature:business.entity_nature||'private',
+   business_activity:business.business_activity||'other_health_service',
+   legal_form:business.legal_form||'other',
+   business_model:business.business_model||'other',
+   funding_sources:Array.isArray(business.funding_sources)?business.funding_sources:[],
+   public_administration_level:business.public_administration_level||null,
+   parent_organization_name:business.parent_organization_name||null,
+   public_service_contract:Boolean(business.public_service_contract),
    institutional_nature:pending.institutional_nature,
    establishment_type:pending.adaptive_establishment_type,
    public_parent_authority:pending.public_parent_authority||null,
