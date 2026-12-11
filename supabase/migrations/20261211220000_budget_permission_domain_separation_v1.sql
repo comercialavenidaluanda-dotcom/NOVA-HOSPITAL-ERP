@@ -654,3 +654,60 @@ $function$;
 REVOKE INSERT, UPDATE, DELETE ON budget.appropriations,
   budget.commitments, budget.expenditures, budget.payment_orders,
   budget.workflow_events FROM PUBLIC, anon, authenticated;
+
+-- Preserve bank-reconciliation audit events after direct event writes are revoked.
+CREATE OR REPLACE FUNCTION public.api_bank_reconciliation_workflow(p_action text, p_organization_id uuid, p_line_id uuid DEFAULT NULL::uuid, p_bank_account_label text DEFAULT NULL::text, p_statement_reference text DEFAULT NULL::text, p_transaction_date date DEFAULT NULL::date, p_description text DEFAULT NULL::text, p_debit_amount numeric DEFAULT 0, p_credit_amount numeric DEFAULT 0, p_bank_transaction_reference text DEFAULT NULL::text, p_payment_order_id uuid DEFAULT NULL::uuid, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'pg_temp'
+AS $function$
+declare v_user uuid:=auth.uid();v_line accounting.bank_reconciliation_lines%rowtype;
+ v_order budget.payment_orders%rowtype;v_amount numeric;
+begin
+ if v_user is null then raise exception 'Autenticação obrigatória.' using errcode='28000';end if;
+ if p_organization_id is null or not core.has_org_permission(p_organization_id,'accounting.manage') then
+  raise exception 'Sem permissão para gerir conciliação bancária.' using errcode='42501';
+ end if;
+ if p_action='import_line' then
+  if coalesce(length(trim(p_bank_account_label)),0)=0 or coalesce(length(trim(p_statement_reference)),0)=0
+   or p_transaction_date is null or coalesce(length(trim(p_description)),0)=0
+   or coalesce(length(trim(p_bank_transaction_reference)),0)=0
+   or coalesce(p_debit_amount,0)<0 or coalesce(p_credit_amount,0)<0
+   or not ((coalesce(p_debit_amount,0)>0 and coalesce(p_credit_amount,0)=0) or (coalesce(p_credit_amount,0)>0 and coalesce(p_debit_amount,0)=0)) then
+   raise exception 'Dados do movimento bancário inválidos. Preencha referência, data, descrição e apenas débito ou crédito.' using errcode='22023';
+  end if;
+  insert into accounting.bank_reconciliation_lines(organization_id,bank_account_label,statement_reference,transaction_date,description,debit_amount,credit_amount,bank_transaction_reference,imported_by,notes)
+  values(p_organization_id,trim(p_bank_account_label),trim(p_statement_reference),p_transaction_date,trim(p_description),p_debit_amount,p_credit_amount,trim(p_bank_transaction_reference),v_user,nullif(trim(p_notes),''))
+  returning * into v_line;
+  return jsonb_build_object('success',true,'line',to_jsonb(v_line));
+ elsif p_action='match_payment_order' then
+  if p_line_id is null or p_payment_order_id is null then raise exception 'Movimento e ordem de pagamento são obrigatórios.' using errcode='22023';end if;
+  select * into v_line from accounting.bank_reconciliation_lines where id=p_line_id and organization_id=p_organization_id for update;
+  if not found or v_line.reconciliation_status<>'unmatched' then raise exception 'Movimento não encontrado ou já conciliado.' using errcode='23514';end if;
+  select * into v_order from budget.payment_orders where id=p_payment_order_id and organization_id=p_organization_id for update;
+  if not found or v_order.status<>'paid' then raise exception 'Apenas ordens registadas como pagas podem ser conciliadas.' using errcode='23514';end if;
+  v_amount:=round(v_order.amount,2);
+  if v_line.debit_amount<=0 or round(v_line.debit_amount,2)<>v_amount then raise exception 'O débito bancário não corresponde ao valor da ordem.' using errcode='23514';end if;
+  if coalesce(trim(v_order.payment_reference),'')='' or v_order.payment_reference<>v_line.bank_transaction_reference then
+   raise exception 'A referência bancária não coincide com o comprovativo registado na ordem.' using errcode='23514';
+  end if;
+  if exists(select 1 from accounting.bank_reconciliation_lines where organization_id=p_organization_id and matched_payment_order_id=v_order.id and reconciliation_status='matched') then
+   raise exception 'Esta ordem já tem um movimento bancário conciliado.' using errcode='23505';
+  end if;
+  update accounting.bank_reconciliation_lines set matched_payment_order_id=v_order.id,reconciliation_status='matched',matched_by=v_user,matched_at=now()
+   where id=v_line.id and organization_id=p_organization_id returning * into v_line;
+  insert into budget.workflow_events(organization_id,resource_type,resource_id,event_action,from_status,to_status,actor_user_id,reason,metadata)
+  values(p_organization_id,'payment_order',v_order.id,'bank_reconciled','paid','paid',v_user,'Movimento bancário conciliado por referência e valor',jsonb_build_object('bank_line_id',v_line.id,'bank_reference',v_line.bank_transaction_reference,'amount',v_amount));
+  return jsonb_build_object('success',true,'line',to_jsonb(v_line),'payment_order_id',v_order.id);
+ elsif p_action='ignore_line' then
+  if p_line_id is null or coalesce(length(trim(p_notes)),0)=0 then raise exception 'Indique o movimento e o motivo para o ignorar.' using errcode='22023';end if;
+  update accounting.bank_reconciliation_lines set reconciliation_status='ignored',notes=trim(p_notes),matched_by=v_user,matched_at=now()
+   where id=p_line_id and organization_id=p_organization_id and reconciliation_status='unmatched' returning * into v_line;
+  if not found then raise exception 'Só é possível ignorar movimentos ainda não conciliados.' using errcode='23514';end if;
+  return jsonb_build_object('success',true,'line',to_jsonb(v_line));
+ else raise exception 'Acção não reconhecida.' using errcode='22023';
+ end if;
+end;$function$;
+REVOKE ALL ON FUNCTION public.api_bank_reconciliation_workflow(text,uuid,uuid,text,text,date,text,numeric,numeric,text,uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.api_bank_reconciliation_workflow(text,uuid,uuid,text,text,date,text,numeric,numeric,text,uuid,text) TO authenticated;
