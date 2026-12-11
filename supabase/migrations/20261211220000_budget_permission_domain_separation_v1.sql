@@ -504,7 +504,7 @@ CREATE OR REPLACE FUNCTION public.api_budget_execution_workspace(p_organization_
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE
- SET search_path TO 'public', 'budget', 'core', 'pg_temp'
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 declare
   v_result jsonb;
