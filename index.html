@@ -677,6 +677,38 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   return result;
  }
  function slugify(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80)}
+ function institutionDefaultsForActivity(activity){
+  const map={
+   general_hospital:{type:'hospital',services:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy']},
+   primary_health_center:{type:'clinic',services:['outpatient','emergency','pediatrics','pharmacy']},
+   general_clinic:{type:'clinic',services:['outpatient']},
+   dental_clinic:{type:'clinic',services:['outpatient']},
+   orthopedics_clinic:{type:'clinic',services:['outpatient','surgery','rehabilitation']},
+   psychology_clinic:{type:'psychology_clinic',services:['outpatient','psychology']},
+   psychiatry_clinic:{type:'clinic',services:['outpatient','psychology']},
+   medical_office:{type:'medical_office',services:['outpatient']},
+   polyclinic:{type:'polyclinic',services:['outpatient','emergency','laboratory','imaging','pharmacy']},
+   clinical_laboratory:{type:'diagnostic_center',services:['laboratory']},
+   imaging_center:{type:'diagnostic_center',services:['imaging']},
+   maternity:{type:'maternity',services:['outpatient','inpatient','maternity','pediatrics']},
+   rehabilitation_center:{type:'rehabilitation_center',services:['outpatient','rehabilitation']},
+   day_surgery:{type:'day_surgery',services:['outpatient','surgery']},
+   home_care:{type:'other',services:['home_care']},
+   health_network:{type:'hospital_network',services:['outpatient']},
+   health_administration:{type:'other',services:['outpatient']},
+   health_supplier:{type:'other',services:['outpatient']},
+   other_health_service:{type:'other',services:['outpatient']}
+  };
+  return map[activity]||map.general_clinic;
+ }
+ function applyActivityDefaults(activity, typeSelect, servicesRoot){
+  const defaults=institutionDefaultsForActivity(activity);
+  if(typeSelect)typeSelect.value=defaults.type;
+  if(servicesRoot)servicesRoot.querySelectorAll('input[type="checkbox"]').forEach(input=>{
+   input.checked=defaults.services.includes(input.value);
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+ }
  async function submitInstitutionRegistration(e){
   e.preventDefault();const btn=$('registerBtn');btn.disabled=true;
   try{
@@ -3348,6 +3380,8 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('registrationServices').addEventListener('change',()=>{$('regBedCapacity').disabled=!document.querySelector('#registrationServices input[value="inpatient"]').checked;if($('regBedCapacity').disabled)$('regBedCapacity').value=''});
  $('regFacilityCount').addEventListener('change',()=>{$('regOperatingModel').value=Number($('regFacilityCount').value)>1?'multi_facility':'single_facility'});
  $('adminEmail').addEventListener('input',()=>{$('contactEmail').value=$('contactEmail').value||$('adminEmail').value});
+ $('businessActivityReg').addEventListener('change',()=>applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices')));
+ $('businessActivity').addEventListener('change',()=>applyActivityDefaults($('businessActivity').value,$('institutionType'),$('serviceChoices')));
  $('entityNatureReg').addEventListener('change',()=>{
   const isPublic=$('entityNatureReg').value==='public';
   if(isPublic){$('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;}
