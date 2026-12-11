@@ -422,7 +422,7 @@ declare
 begin
  if v_user is null then raise exception 'Autenticação obrigatória.' using errcode='28000'; end if;
  if p_organization_id is null then raise exception 'Instituição não identificada.' using errcode='22023'; end if;
- if not core.has_org_permission(p_organization_id,'accounting.manage') then
+ if not core.has_org_permission(p_organization_id,'budget.manage') then
   raise exception 'Sem permissão para gerir ordens de pagamento.' using errcode='42501';
  end if;
 
