@@ -2336,7 +2336,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    intelligence:['▥','Indicadores e Business Intelligence','Painel executivo, indicadores operacionais e análise da actividade hospitalar.','Painel de indicadores disponível']
   };
   const configured=Array.isArray(institutionBlueprint?.service_lines)?[...institutionBlueprint.service_lines]:[];
-  configured.push(...adaptiveActivityModuleCodes(institutionBlueprint?.business_activity));
+  configured.push(...adaptiveActivityModuleCodes(institutionBlueprint?.business_activity),...adaptiveSpecialtyModuleCodes(institutionBlueprint?.specialties));
   if(institutionBlueprint?.institution_type==='hospital'&&!configured.includes('nursing'))configured.push('nursing');
   const managementModules=['accounting','finance','staff','security','intelligence'];
   const hospitalCatalogModules=institutionBlueprint?.institution_type==='hospital'?['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence']:[];
@@ -3241,12 +3241,12 @@ function bindPage(){
    general_hospital:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','nursing','diagnostics'],
    primary_health_center:['outpatient','emergency','pediatrics','nursing','pharmacy'],
    general_clinic:['outpatient'],
-   dental_clinic:['outpatient'],
-   orthopedics_clinic:['outpatient','rehabilitation'],
+   dental_clinic:['outpatient','diagnostics'],
+   orthopedics_clinic:['outpatient','imaging','diagnostics','rehabilitation'],
    psychology_clinic:['outpatient','psychology'],
    psychiatry_clinic:['outpatient','psychology'],
    medical_office:['outpatient'],
-   polyclinic:['outpatient','emergency','laboratory','imaging','pharmacy'],
+   polyclinic:['outpatient','emergency','laboratory','imaging','pharmacy','diagnostics'],
    clinical_laboratory:['laboratory','diagnostics'],
    imaging_center:['imaging','diagnostics'],
    maternity:['outpatient','inpatient','maternity','pediatrics','nursing'],
@@ -3254,11 +3254,36 @@ function bindPage(){
    day_surgery:['outpatient','surgery'],
    home_care:['home_care','nursing'],
    health_network:['outpatient'],
-   health_administration:['outpatient'],
+   health_administration:[],
    health_supplier:[],
    other_health_service:[]
   };
   return map[activity]||[];
+ }
+ function adaptiveSpecialtyModuleCodes(specialties){
+  const map={
+   dentistry:['outpatient','diagnostics'],
+   orthopedics_traumatology:['outpatient','imaging','diagnostics','rehabilitation'],
+   psychiatry:['outpatient','psychology'],
+   clinical_psychology:['outpatient','psychology'],
+   child_psychology:['outpatient','psychology'],
+   neuropsychology:['outpatient','psychology'],
+   aba_developmental_therapy:['outpatient','psychology'],
+   physiotherapy:['outpatient','rehabilitation'],
+   physical_rehabilitation:['outpatient','rehabilitation'],
+   occupational_therapy:['outpatient','rehabilitation'],
+   speech_therapy:['outpatient','rehabilitation'],
+   clinical_pathology:['laboratory','diagnostics'],
+   anatomic_pathology:['laboratory','diagnostics'],
+   radiology_imaging:['imaging','diagnostics'],
+   nursing:['nursing'],
+   gynecology_obstetrics:['outpatient','maternity'],
+   neonatology:['pediatrics','maternity'],
+   pediatrics:['pediatrics'],
+   vaccination:['outpatient','nursing'],
+   maternal_child_health:['outpatient','maternity','pediatrics']
+  };
+  return [...new Set((Array.isArray(specialties)?specialties:[]).flatMap(code=>map[code]||[]))];
  }
  function renderConfiguredAreasNav(){
   const host=$('configuredAreasNav');if(!host)return;
@@ -3270,8 +3295,9 @@ function bindPage(){
   // Se o perfil foi carregado, apresentar apenas os serviços contratados/configurados.
   // Se o RPC falhar, manter o catálogo visível para não esconder funcionalidades por erro transitório.
   const activityModules=adaptiveActivityModuleCodes(institutionBlueprint?.business_activity);
+  const specialtyModules=adaptiveSpecialtyModuleCodes(institutionBlueprint?.specialties);
   const availableCodes=institutionBlueprint
-   ?[...new Set([...configured,...activityModules,...(institutionBlueprint.institution_type==='hospital'?['nursing']:[]),...managementModules])]
+   ?[...new Set([...configured,...activityModules,...specialtyModules,...(institutionBlueprint.institution_type==='hospital'?['nursing']:[]),...managementModules])]
    :hospitalCatalog;
   const uniqueCodes=availableCodes.filter(code=>hospitalCatalog.includes(code)&&!routesAlreadyInMainMenu.has(code));
   host.innerHTML='<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS, OPERACIONAIS E DE GESTÃO</div><nav class="nav" aria-label="Módulos clínicos, operacionais e de gestão">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>';
