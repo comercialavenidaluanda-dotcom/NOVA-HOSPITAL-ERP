@@ -3401,6 +3401,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
   const registration=await finishPendingInstitutionRegistration(currentUser);
   currentUser=(await supabase.auth.getUser()).data.user;
   await loadOrganizations(preferredOrganizationId||registration?.organization_id||null);
+  await loadBlueprint().catch(()=>null);
   $('userEmail').textContent=currentUser.email||'';$('avatar').textContent=(currentUser.email||'N').charAt(0).toUpperCase();$('connectionState').textContent='Sessão autenticada';setScreen('appScreen');renderConfiguredAreasNav();navigate('overview');
  }
  $('brandJoinBtn').addEventListener('click',()=>{$('showRegister').click();$('registerForm').scrollIntoView({behavior:'smooth',block:'start'});});
