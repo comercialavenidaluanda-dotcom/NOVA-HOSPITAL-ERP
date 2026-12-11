@@ -730,6 +730,14 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   return result;
  }
  function slugify(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,80)}
+ function applyAdaptiveBusinessModelDefaults(){
+  const selected=new Set();
+  const modelMap={fee_for_service:'private_pay',insurance_contract:'insurance_conventions',public_budget:'state_budget',mixed_funding:'mixed_funding',subscription:'corporate_contracts',donor_funded:'donations_subsidies',grant_funded:'program_project_funding',internal_cost_center:'public_own_revenue',other:'mixed_funding'};
+  const primary=modelMap[$('businessModelReg').value];if(primary)selected.add(primary);
+  const fundingMap={patient_payments:'private_pay',state_budget:'state_budget',insurance:'insurance_conventions',donations:'donations_subsidies',grants:'program_project_funding',private_investment:'private_pay',institutional_transfers:'public_own_revenue',other:'mixed_funding'};
+  document.querySelectorAll('#fundingSourcesReg input:checked').forEach(input=>{if(fundingMap[input.value])selected.add(fundingMap[input.value]);});
+  document.querySelectorAll('#registrationBusinessModels input').forEach(input=>{input.checked=selected.has(input.value);});
+ }
  function adaptiveDefaultsForActivity(activity){
   const map={
    general_hospital:{establishment:'hospital',specialties:['general_practice','internal_medicine','pediatrics','cardiology','gynecology_obstetrics','nursing','clinical_pathology','radiology_imaging']},
@@ -748,7 +756,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    day_surgery:{establishment:'day_surgery',specialties:['general_practice','nursing']},
    home_care:{establishment:'home_care_provider',specialties:['nursing','physiotherapy']},
    health_network:{establishment:'health_network',specialties:['general_practice']},
-   health_administration:{establishment:'health_center',specialties:['public_health']},
+   health_administration:{establishment:'health_center',specialties:['vaccination','family_planning']},
    health_supplier:{establishment:'other',specialties:['other_specialty']},
    other_health_service:{establishment:'other',specialties:['other_specialty']}
   };
@@ -3481,6 +3489,9 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('adaptiveEstablishmentTypeReg').addEventListener('change',()=>{$('otherEstablishmentWrap').classList.toggle('hidden',$('adaptiveEstablishmentTypeReg').value!=='other');});
  $('entityNatureReg').addEventListener('change',()=>{$('publicInstitutionFields').classList.toggle('hidden',!['public','public_private'].includes($('entityNatureReg').value));});
  $('entityNatureReg').dispatchEvent(new Event('change'));
+ $('businessModelReg').addEventListener('change',applyAdaptiveBusinessModelDefaults);
+ document.querySelectorAll('#fundingSourcesReg input').forEach(input=>input.addEventListener('change',applyAdaptiveBusinessModelDefaults));
+ applyAdaptiveBusinessModelDefaults();
  $('businessActivity')?.addEventListener('change',()=>applyActivityDefaults($('businessActivity').value,$('institutionType'),$('serviceChoices')));
  $('entityNatureReg').addEventListener('change',()=>{
   const isPublic=$('entityNatureReg').value==='public';
