@@ -505,8 +505,27 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
       <div class="form-grid">
         <div class="field"><label for="taxIdentifier">NIF *</label><input id="taxIdentifier" required maxlength="40" placeholder="Número de identificação fiscal"></div>
         <div class="field"><label for="commercialNumber">REGISTO COMERCIAL</label><input id="commercialNumber" maxlength="100" placeholder="Número (se aplicável)"></div>
-        <div class="field"><label for="institutionTypeReg">TIPO DE INSTITUIÇÃO *</label><select id="institutionTypeReg" required><option value="medical_office">Consultório médico</option><option value="clinic" selected>Clínica</option><option value="polyclinic">Policlínica</option><option value="hospital">Hospital</option><option value="maternity">Maternidade</option><option value="diagnostic_center">Centro de diagnóstico</option><option value="psychology_clinic">Clínica de psicologia</option><option value="rehabilitation_center">Centro de reabilitação</option><option value="day_surgery">Cirurgia de ambulatório</option><option value="hospital_network">Rede hospitalar</option><option value="other">Outro</option></select></div>
+        <div class="field"><label for="institutionNatureReg">NATUREZA INSTITUCIONAL *</label><select id="institutionNatureReg" required><option value="private" selected>Privada</option><option value="public">Pública / Estado</option><option value="public_private_partnership">Parceria público-privada</option><option value="non_profit">Sem fins lucrativos</option></select></div>
+        <div class="field"><label for="establishmentTypeReg">TIPO DE ESTABELECIMENTO *</label><select id="establishmentTypeReg" required>
+          <option value="health_center">Centro de saúde</option><option value="health_post">Posto de saúde</option><option value="medical_office">Consultório médico</option><option value="general_clinic">Clínica geral</option><option value="specialty_clinic" selected>Clínica especializada</option><option value="polyclinic">Policlínica</option><option value="hospital">Hospital</option><option value="maternity">Maternidade</option><option value="diagnostic_center">Centro de diagnóstico</option><option value="laboratory">Laboratório</option><option value="imaging_center">Centro de imagiologia</option><option value="rehabilitation_center">Centro de reabilitação</option><option value="mental_health_center">Centro de saúde mental</option><option value="day_surgery">Centro de cirurgia de ambulatório</option><option value="home_care_provider">Prestador de cuidados domiciliários</option><option value="occupational_health_provider">Medicina do trabalho</option><option value="health_network">Grupo ou rede de unidades</option><option value="other">Outro</option>
+        </select></div>
+        <div class="field hidden" style="display:none"><label for="institutionTypeReg">Compatibilidade do tipo anterior</label><select id="institutionTypeReg"><option value="medical_office">Consultório</option><option value="clinic" selected>Clínica</option><option value="polyclinic">Policlínica</option><option value="hospital">Hospital</option><option value="maternity">Maternidade</option><option value="diagnostic_center">Diagnóstico</option><option value="psychology_clinic">Psicologia</option><option value="rehabilitation_center">Reabilitação</option><option value="day_surgery">Cirurgia</option><option value="hospital_network">Rede</option><option value="other">Outro</option></select></div>
         <div class="field"><label for="countryCode">PAÍS *</label><select id="countryCode"><option value="AO" selected>Angola</option><option value="PT">Portugal</option><option value="MZ">Moçambique</option><option value="CV">Cabo Verde</option><option value="BR">Brasil</option><option value="ZA">África do Sul</option><option value="OTHER">Outro (contactar suporte)</option></select></div>
+      </div>
+      <div class="section-kicker">ESPECIALIDADES E ACTIVIDADE CLÍNICA</div>
+      <div class="field"><label>ESPECIALIDADES DISPONÍVEIS *</label><div class="service-grid" id="registrationSpecialties">
+        <label><input type="checkbox" value="general_practice" checked> Medicina geral e familiar</label><label><input type="checkbox" value="dentistry"> Medicina dentária / Estomatologia</label><label><input type="checkbox" value="orthopedics_traumatology"> Ortopedia e traumatologia</label><label><input type="checkbox" value="clinical_psychology"> Psicologia clínica</label><label><input type="checkbox" value="child_psychology"> Psicologia infantil</label><label><input type="checkbox" value="psychiatry"> Psiquiatria</label><label><input type="checkbox" value="pediatrics"> Pediatria</label><label><input type="checkbox" value="cardiology"> Cardiologia</label><label><input type="checkbox" value="gynecology_obstetrics"> Ginecologia e obstetrícia</label><label><input type="checkbox" value="physiotherapy"> Fisioterapia</label><label><input type="checkbox" value="nursing"> Enfermagem</label><label><input type="checkbox" value="clinical_pathology"> Análises clínicas</label><label><input type="checkbox" value="radiology_imaging"> Radiologia e imagiologia</label><label><input type="checkbox" value="nutrition_dietetics"> Nutrição</label><label><input type="checkbox" value="ophthalmology"> Oftalmologia</label><label><input type="checkbox" value="dermatology"> Dermatologia</label><label><input type="checkbox" value="aba_developmental_therapy"> ABA e desenvolvimento infantil</label><label><input type="checkbox" value="other_specialty"> Outra especialidade</label>
+      </div></div>
+      <div class="field hidden" id="otherEstablishmentWrap"><label for="otherEstablishmentDescription">DESCREVA O TIPO DE ESTABELECIMENTO *</label><input id="otherEstablishmentDescription" maxlength="180" placeholder="Descrição do estabelecimento"></div>
+      <div class="section-kicker">MODELO DE NEGÓCIO E FINANCIAMENTO</div>
+      <div class="field"><label>FONTES DE RECEITA / FINANCIAMENTO *</label><div class="service-grid" id="registrationBusinessModels">
+        <label><input type="checkbox" value="private_pay" checked> Pagamento particular</label><label><input type="checkbox" value="insurance_conventions"> Seguradoras e convenções</label><label><input type="checkbox" value="corporate_contracts"> Contratos empresariais</label><label><input type="checkbox" value="state_budget"> Orçamento do Estado</label><label><input type="checkbox" value="public_own_revenue"> Receitas próprias públicas</label><label><input type="checkbox" value="program_project_funding"> Programas e projectos</label><label><input type="checkbox" value="donations_subsidies"> Doações e subvenções</label><label><input type="checkbox" value="mixed_funding"> Financiamento misto</label>
+      </div></div>
+      <div id="publicInstitutionFields" class="hidden">
+        <div class="section-kicker">ENQUADRAMENTO DA INSTITUIÇÃO PÚBLICA</div>
+        <div class="field"><label for="publicParentAuthority">MINISTÉRIO / ÓRGÃO DE TUTELA *</label><input id="publicParentAuthority" maxlength="180" placeholder="Ministério ou órgão de tutela"></div>
+        <div class="form-grid"><div class="field"><label for="publicSupervisingEntity">ENTIDADE SUPERVISORA</label><input id="publicSupervisingEntity" maxlength="180"></div><div class="field"><label for="publicBudgetUnitCode">CÓDIGO DA UNIDADE ORÇAMENTAL</label><input id="publicBudgetUnitCode" maxlength="80"></div>
+        <div class="field"><label for="publicAdministrativeAutonomy">AUTONOMIA ADMINISTRATIVA</label><select id="publicAdministrativeAutonomy"><option value="">Por definir</option><option value="autonomous">Autónoma</option><option value="dependent">Dependente</option><option value="shared">Partilhada</option><option value="not_applicable">Não aplicável</option></select></div><div class="field"><label for="publicFinancialAutonomy">AUTONOMIA FINANCEIRA</label><select id="publicFinancialAutonomy"><option value="">Por definir</option><option value="autonomous">Autónoma</option><option value="dependent">Dependente</option><option value="limited">Limitada</option><option value="shared">Partilhada</option><option value="not_applicable">Não aplicável</option></select></div></div>
       </div>
       <div class="section-kicker">CONTACTOS E LOCALIZAÇÃO</div>
       <div class="field"><label for="contactEmail">EMAIL INSTITUCIONAL *</label><input id="contactEmail" type="email" required placeholder="geral@instituicao.ao"></div>
@@ -655,11 +674,49 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   select.onchange=async()=>{currentOrganizationId=select.value;activeModuleFilter=null;const item=userOrganizations.find(x=>x.organization_id===currentOrganizationId);$('orgLabel').textContent=item?.display_name||item?.legal_name||'Instituição';await loadInstitutionBlueprint();await applySavedOrganizationTheme().catch(err=>console.warn(err));navigate(currentPage);};
   return chosen;
  }
+ async function persistAdaptiveInstitutionConfiguration(organizationId,pending){
+  const profile={
+   organization_id:organizationId,
+   institutional_nature:pending.institutional_nature,
+   establishment_type:pending.adaptive_establishment_type,
+   public_parent_authority:pending.public_parent_authority||null,
+   public_supervising_entity:pending.public_supervising_entity||null,
+   public_budget_unit_code:pending.public_budget_unit_code||null,
+   administrative_autonomy:pending.administrative_autonomy||null,
+   financial_autonomy:pending.financial_autonomy||null,
+   other_establishment_description:pending.other_establishment_description||null,
+   configuration_status:'submitted'
+  };
+  const {error:profileError}=await supabase.schema('core').from('organization_business_profiles').upsert(profile,{onConflict:'organization_id'});
+  if(profileError)throw new Error('A instituição foi registada, mas falta guardar o enquadramento institucional: '+profileError.message);
+  const models=(pending.business_models||[]).map((code,index)=>({organization_id:organizationId,business_model_code:code,is_primary:index===0}));
+  if(models.length){
+   const {error}=await supabase.schema('core').from('organization_business_models').upsert(models,{onConflict:'organization_id,business_model_code'});
+   if(error)throw new Error('O perfil foi guardado, mas falta guardar o modelo financeiro: '+error.message);
+  }
+  const specialties=(pending.specialties||[]).map(code=>({organization_id:organizationId,specialty_code:code,enabled:true}));
+  if(specialties.length){
+   const {error}=await supabase.schema('core').from('organization_specialties').upsert(specialties,{onConflict:'organization_id,specialty_code,facility_id'});
+   if(error)throw new Error('O perfil foi guardado, mas falta guardar as especialidades: '+error.message);
+  }
+ }
  async function finishPendingInstitutionRegistration(user){
   const pending=user?.user_metadata?.pending_organization_registration;
   if(!pending)return null;
   if(!user.email_confirmed_at)throw new Error('Confirme primeiro o email do administrador antes de concluir o registo institucional.');
-  const result=await publicCall('register_organization_account',{p_registration:pending});
+  let result;
+  try{
+   result=await publicCall('register_organization_account',{p_registration:pending});
+  }catch(registrationError){
+   const {data:existing}=await supabase.schema('core').from('organizations').select('id,slug').eq('slug',pending.slug).maybeSingle();
+   if(!existing)throw registrationError;
+   const {data:membership}=await supabase.schema('core').from('organization_memberships').select('organization_id').eq('organization_id',existing.id).eq('user_id',user.id).maybeSingle();
+   if(!membership)throw registrationError;
+   result={organization_id:existing.id};
+  }
+  if(pending.institutional_nature&&pending.adaptive_establishment_type){
+   await persistAdaptiveInstitutionConfiguration(result.organization_id,pending);
+  }
   const {error}=await supabase.auth.updateUser({data:{pending_organization_registration:null}});
   if(error)console.warn('Não foi possível limpar o rascunho de registo do perfil:',error.message);
   return result;
@@ -677,7 +734,16 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    const facilityCount=Number($('regFacilityCount').value),operatingModel=$('regOperatingModel').value;
    if((facilityCount===1&&operatingModel!=='single_facility')||(facilityCount>1&&operatingModel==='single_facility'))throw new Error('O modelo operacional deve corresponder ao número de instalações.');
    const country=$('countryCode').value;if(country==='OTHER')throw new Error('Para registar uma instituição de outro país, contacte a equipa de suporte.');
-   const payload={legal_name:$('legalName').value.trim(),display_name:$('displayName').value.trim(),slug:slugify($('orgSlug').value||$('displayName').value),tax_identifier:$('taxIdentifier').value.trim(),commercial_registration_number:$('commercialNumber').value.trim()||null,contact_email:$('contactEmail').value.trim().toLowerCase(),contact_phone:$('contactPhone').value.trim(),address_line:$('addressLine').value.trim(),city:$('city').value.trim(),province:$('province').value.trim()||null,website:$('website').value.trim()||null,administrator_full_name:$('adminFullName').value.trim(),administrator_job_title:$('adminJobTitle').value.trim()||null,administrator_email:email,country_code:country,institution_type:$('institutionTypeReg').value,employee_count:Number($('regEmployeeCount').value),facility_count:facilityCount,operating_model:operatingModel,service_lines:services,inpatient_enabled:inpatient,planned_bed_capacity:inpatient?Number(bedValue):null,estimated_daily_patients:Number($('regDailyPatients').value)||null,configuration_notes:$('regNotes').value.trim()||null};
+   const establishmentType=$('establishmentTypeReg').value;
+   const legacyTypes={health_center:'other',health_post:'other',medical_office:'medical_office',general_clinic:'clinic',specialty_clinic:'clinic',polyclinic:'polyclinic',hospital:'hospital',maternity:'maternity',diagnostic_center:'diagnostic_center',laboratory:'diagnostic_center',imaging_center:'diagnostic_center',rehabilitation_center:'rehabilitation_center',mental_health_center:'psychology_clinic',day_surgery:'day_surgery',home_care_provider:'other',occupational_health_provider:'other',health_network:'hospital_network',other:'other'};
+   const specialties=[...document.querySelectorAll('#registrationSpecialties input:checked')].map(x=>x.value);
+   const businessModels=[...document.querySelectorAll('#registrationBusinessModels input:checked')].map(x=>x.value);
+   if(!specialties.length)throw new Error('Seleccione pelo menos uma especialidade ou área clínica.');
+   if(!businessModels.length)throw new Error('Seleccione pelo menos uma fonte de receita ou financiamento.');
+   const nature=$('institutionNatureReg').value;
+   if(nature==='public'&&!$('publicParentAuthority').value.trim())throw new Error('Indique o Ministério ou órgão de tutela da instituição pública.');
+   if(establishmentType==='other'&&!$('otherEstablishmentDescription').value.trim())throw new Error('Descreva o tipo de estabelecimento.');
+   const payload={legal_name:$('legalName').value.trim(),display_name:$('displayName').value.trim(),slug:slugify($('orgSlug').value||$('displayName').value),tax_identifier:$('taxIdentifier').value.trim(),commercial_registration_number:$('commercialNumber').value.trim()||null,contact_email:$('contactEmail').value.trim().toLowerCase(),contact_phone:$('contactPhone').value.trim(),address_line:$('addressLine').value.trim(),city:$('city').value.trim(),province:$('province').value.trim()||null,website:$('website').value.trim()||null,administrator_full_name:$('adminFullName').value.trim(),administrator_job_title:$('adminJobTitle').value.trim()||null,administrator_email:email,country_code:country,institution_type:legacyTypes[establishmentType]||'other',adaptive_establishment_type:establishmentType,institutional_nature:nature,public_parent_authority:$('publicParentAuthority').value.trim()||null,public_supervising_entity:$('publicSupervisingEntity').value.trim()||null,public_budget_unit_code:$('publicBudgetUnitCode').value.trim()||null,administrative_autonomy:$('publicAdministrativeAutonomy').value||null,financial_autonomy:$('publicFinancialAutonomy').value||null,other_establishment_description:$('otherEstablishmentDescription').value.trim()||null,business_models:businessModels,specialties,employee_count:Number($('regEmployeeCount').value),facility_count:facilityCount,operating_model:operatingModel,service_lines:services,inpatient_enabled:inpatient,planned_bed_capacity:inpatient?Number(bedValue):null,estimated_daily_patients:Number($('regDailyPatients').value)||null,configuration_notes:$('regNotes').value.trim()||null}
    const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:payload.administrator_full_name,pending_organization_registration:payload},emailRedirectTo:window.location.origin+window.location.pathname}});
    if(error)throw error;
    if(data.session&&data.user?.email_confirmed_at){const result=await finishPendingInstitutionRegistration(data.user);await startApp(result?.organization_id||null);toast('Conta institucional criada com sucesso.');}
@@ -3308,6 +3374,9 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('displayName').addEventListener('input',()=>{if(!$('orgSlug').dataset.edited)$('orgSlug').value=slugify($('displayName').value)});
  $('orgSlug').addEventListener('input',()=>{$('orgSlug').dataset.edited='1';$('orgSlug').value=slugify($('orgSlug').value)});
  $('registrationServices').addEventListener('change',()=>{$('regBedCapacity').disabled=!document.querySelector('#registrationServices input[value="inpatient"]').checked;if($('regBedCapacity').disabled)$('regBedCapacity').value=''});
+ $('institutionNatureReg').addEventListener('change',()=>{$('publicInstitutionFields').classList.toggle('hidden',$('institutionNatureReg').value!=='public');});
+ $('establishmentTypeReg').addEventListener('change',()=>{$('otherEstablishmentWrap').classList.toggle('hidden',$('establishmentTypeReg').value!=='other');});
+
  $('regFacilityCount').addEventListener('change',()=>{$('regOperatingModel').value=Number($('regFacilityCount').value)>1?'multi_facility':'single_facility'});
  $('adminEmail').addEventListener('input',()=>{$('contactEmail').value=$('contactEmail').value||$('adminEmail').value});
  $('registerForm').addEventListener('submit',async e=>{try{supabase=client();await submitInstitutionRegistration(e)}catch(err){e.preventDefault();toast(err.message,'error')}});
