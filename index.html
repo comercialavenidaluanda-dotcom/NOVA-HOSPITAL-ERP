@@ -2942,17 +2942,23 @@ async function receivePharmacyStock(e){
   async function loadDefinitionsWorkspace(){
    const host=$('definitionsWorkspace');if(!host)return;
    host.innerHTML='<div class="empty">A carregar definições…</div>';
-   const [orgRes,regRes,capRes,docRes,fiscalRes]=await Promise.all([
+   const [orgRes,regRes,capRes,docRes,fiscalRes,licenseRes]=await Promise.all([
     supabase.schema('core').from('organizations').select('legal_name,display_name,slug,country_code,default_currency,default_locale,default_timezone,status').eq('id',org()).maybeSingle(),
     supabase.schema('core').from('organization_registration_profiles').select('tax_identifier,commercial_registration_number,contact_email,contact_phone,address_line,city,province,website,registration_status').eq('organization_id',org()).maybeSingle(),
     supabase.schema('core').from('organization_capacity_profiles').select('institution_type,employee_count,size_band,facility_count,operating_model,service_lines,inpatient_enabled,planned_bed_capacity,estimated_daily_patients,onboarding_completed').eq('organization_id',org()).maybeSingle(),
     supabase.schema('documents').from('organization_document_settings').select('legal_name,tax_identifier,tax_regime,vat_registration_status,header_title,contact_email,contact_phone,website,agt_validation_status,fiscal_electronic_invoicing,saf_t_accounting_enabled,saf_t_invoice_enabled').eq('organization_id',org()).maybeSingle(),
-    publicCall('api_agt_workspace',{p_organization_id:org()})
+    publicCall('api_agt_workspace',{p_organization_id:org()}),
+    supabase.schema('core').rpc('get_organization_license_overview',{p_organization_id:org()})
    ]);
    for(const r of [orgRes,regRes,capRes,docRes])if(r.error&&r.error.code!=='PGRST116')throw r.error;
-   const o=orgRes.data||{},r=regRes.data||{},c=capRes.data||{},d=docRes.data||{},a=fiscalRes?.settings||{};
+   const o=orgRes.data||{},r=regRes.data||{},c=capRes.data||{},d=docRes.data||{},a=fiscalRes?.settings||{},lic=licenseRes?.data||null;
    const line=(label,value)=>'<div class="field"><label>'+label+'</label><div>'+esc(value===null||value===undefined||value===''?'Não configurado':String(value))+'</div></div>';
-   host.innerHTML=
+   const usage=(label,current,limit)=>'<div class="field"><label>'+label+'</label><div><strong>'+esc(current??0)+'</strong> / '+esc(limit===null||limit===undefined?'Contrato':limit)+'</div></div>';
+   const licensePanel='<section class="panel" style="margin:16px 0"><div class="panel-head"><div><h2>Licenciamento e capacidade</h2><p class="small muted">Plano contratado, limites e utilização da instituição.</p></div><span class="status '+(lic?.subscription_status==='active'?'ok':'warn')+'">'+esc(lic?.subscription_status||'Por contratar')+'</span></div>'+
+    (lic?.plan_name?'<h3>'+esc(lic.plan_name)+' · '+esc(lic.plan_code)+'</h3>':'<div class="notice warn">Ainda não existe uma subscrição activada. A adesão permanece sujeita a proposta e contrato.</div>')+
+    '<div class="form-grid">'+usage('Utilizadores activos',lic?.active_users,lic?.user_limit)+usage('Instalações activas',lic?.active_facilities,lic?.facility_limit)+usage('Dispositivos autorizados',lic?.active_devices,lic?.device_limit)+line('Módulos disponíveis',(lic?.modules||[]).join(', ')||'A definir no contrato')+line('Referência do contrato',lic?.contract_reference)+line('Nível de suporte',lic?.support_level)+'</div>'+
+    '<div class="small muted">Os limites são aplicados no servidor quando existe uma subscrição activa. A activação, suspensão e alteração contratual são operações administrativas.</div></section>';
+   host.innerHTML=licensePanel+
     '<h3>Entidade</h3><div class="form-grid">'+line('Denominação legal',o.legal_name)+line('Nome de apresentação',o.display_name)+line('País',o.country_code)+line('Moeda',o.default_currency)+line('Estado',o.status)+'</div>'+
     '<h3>Registo e contactos</h3><div class="form-grid">'+line('NIF',r.tax_identifier)+line('Registo comercial',r.commercial_registration_number)+line('Email',r.contact_email)+line('Telefone',r.contact_phone)+line('Morada',r.address_line)+line('Cidade / Província',[r.city,r.province].filter(Boolean).join(' / '))+line('Website',r.website)+'</div>'+
     '<h3>Capacidade institucional</h3><div class="form-grid">'+line('Tipo de instituição',c.institution_type)+line('Número de colaboradores',c.employee_count)+line('Dimensão',c.size_band)+line('Unidades',c.facility_count)+line('Modelo operacional',c.operating_model)+line('Internamento',c.inpatient_enabled?'Activo':'Não activo')+line('Capacidade de camas',c.planned_bed_capacity)+line('Linhas de serviço',(c.service_lines||[]).join(', '))+'</div>'+
