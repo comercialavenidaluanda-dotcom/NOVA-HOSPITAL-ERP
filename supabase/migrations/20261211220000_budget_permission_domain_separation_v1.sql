@@ -126,8 +126,8 @@ create or replace function public.api_budget_commitment_workflow(
 )
 returns jsonb
 language plpgsql
-security invoker
-set search_path = public, budget, core, auth, pg_temp
+security definer
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_user uuid := auth.uid();
@@ -274,8 +274,8 @@ create or replace function public.api_budget_expenditure_workflow(
 )
 returns jsonb
 language plpgsql
-security invoker
-set search_path = public, budget, core, auth, pg_temp
+security definer
+set search_path = pg_catalog, pg_temp
 as $function$
 declare
   v_user uuid := auth.uid();
@@ -387,8 +387,9 @@ grant execute on function public.api_budget_expenditure_workflow(text,uuid,uuid,
 -- OT-011: ordens de pagamento com segregação de funções e confirmação documental.
 CREATE OR REPLACE FUNCTION public.api_budget_payment_order_workflow(p_action text, p_organization_id uuid, p_payment_order_id uuid DEFAULT NULL::uuid, p_expenditure_id uuid DEFAULT NULL::uuid, p_amount numeric DEFAULT NULL::numeric, p_payment_method text DEFAULT 'bank_transfer'::text, p_beneficiary_name text DEFAULT NULL::text, p_beneficiary_account text DEFAULT NULL::text, p_bank_name text DEFAULT NULL::text, p_due_date date DEFAULT NULL::date, p_payment_reference text DEFAULT NULL::text, p_reason text DEFAULT NULL::text)
  RETURNS jsonb
- LANGUAGE plpgsql
- SET search_path TO 'public', 'budget', 'core', 'auth', 'pg_temp'
+ language plpgsql
+security definer
+ SET search_path TO 'pg_catalog', 'pg_temp'
 AS $function$
 declare
  v_user uuid:=auth.uid();
@@ -644,3 +645,10 @@ begin
 end;
 $function$
 
+
+-- The workflow APIs below are the only authorised write path for these records.
+-- They enforce tenant membership, action-specific permissions and separation of duties.
+-- Function owner is postgres with BYPASSRLS; each function uses a locked search_path.
+REVOKE INSERT, UPDATE, DELETE ON budget.appropriations,
+  budget.commitments, budget.expenditures, budget.payment_orders,
+  budget.workflow_events FROM PUBLIC, anon, authenticated;
