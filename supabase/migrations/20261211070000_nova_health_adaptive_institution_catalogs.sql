@@ -237,7 +237,7 @@ create policy organization_specialties_insert on core.organization_specialties
  for insert to authenticated with check (
    core.has_org_permission(organization_id,'services.manage')
    and (facility_id is null or exists (
-     select 1 from core.facilities f where f.id=facility_id and f.organization_id=organization_id
+     select 1 from core.facilities f where f.id=organization_specialties.facility_id and f.organization_id=organization_specialties.organization_id
    ))
  );
 drop policy if exists organization_specialties_update on core.organization_specialties;
@@ -246,7 +246,7 @@ create policy organization_specialties_update on core.organization_specialties
  with check (
    core.has_org_permission(organization_id,'services.manage')
    and (facility_id is null or exists (
-     select 1 from core.facilities f where f.id=facility_id and f.organization_id=organization_id
+     select 1 from core.facilities f where f.id=organization_specialties.facility_id and f.organization_id=organization_specialties.organization_id
    ))
  );
 drop policy if exists organization_specialties_delete on core.organization_specialties;
