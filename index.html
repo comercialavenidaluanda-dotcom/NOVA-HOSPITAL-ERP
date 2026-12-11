@@ -3508,7 +3508,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
    if(!recoveryMode&&next===current){errorBox.textContent='Escolha uma palavra-passe diferente da actual.';errorBox.style.display='block';return;}
    const submit=form.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='A actualizar…';
    try{
-    const attributes=recoveryMode?{password:next}:{password:next,currentPassword:current};
+    const attributes=recoveryMode?{password:next}:{password:next,current_password:current};
     const {error}=await supabase.auth.updateUser(attributes);
     if(error)throw error;
     await supabase.auth.refreshSession();
