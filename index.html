@@ -672,18 +672,6 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   if(!pending)return null;
   if(!user.email_confirmed_at)throw new Error('Confirme primeiro o email do administrador antes de concluir o registo institucional.');
   const result=await publicCall('register_organization_account',{p_registration:pending});
-  const business=pending.business_profile||{};
-  await publicCall('save_organization_business_profile',{
-   p_organization_id:result.organization_id,
-   p_entity_nature:business.entity_nature||'private',
-   p_business_activity:business.business_activity||'general_clinic',
-   p_legal_form:business.legal_form||'other',
-   p_business_model:business.business_model||'fee_for_service',
-   p_funding_sources:business.funding_sources||[],
-   p_public_administration_level:business.public_administration_level||null,
-   p_parent_organization_name:business.parent_organization_name||null,
-   p_public_service_contract:Boolean(business.public_service_contract)
-  });
   const {error}=await supabase.auth.updateUser({data:{pending_organization_registration:null}});
   if(error)console.warn('Não foi possível limpar o rascunho de registo do perfil:',error.message);
   return result;
