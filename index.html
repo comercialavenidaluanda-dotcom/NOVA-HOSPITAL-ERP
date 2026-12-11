@@ -3234,9 +3234,14 @@ function bindPage(){
   const names={outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e emergência',surgery:'Cirurgia / Bloco operatório',maternity:'Maternidade',pediatrics:'Pediatria e neonatologia',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e aprovisionamento',psychology:'Psicologia',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',nursing:'Enfermagem',diagnostics:'Diagnóstico e exames',accounting:'Contabilidade',finance:'Gestão financeira e facturação',staff:'Recursos humanos e profissionais',security:'Segurança, auditoria e conformidade',intelligence:'Indicadores e Business Intelligence'};
   const hospitalCatalog=['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','accounting','finance','staff','security','intelligence'];
   const routesAlreadyInMainMenu=new Set(['outpatient','inpatient','emergency','psychology','accounting','security']);
-  // O catálogo de módulos hospitalares não depende do tipo devolvido pelo RPC:
-  // uma falha ou classificação incompleta do perfil não pode esconder áreas no menu.
-  const uniqueCodes=hospitalCatalog.filter(code=>!routesAlreadyInMainMenu.has(code));
+  const managementModules=['accounting','finance','staff','security','intelligence'];
+  const configured=Array.isArray(institutionBlueprint?.service_lines)?institutionBlueprint.service_lines:[];
+  // Se o perfil foi carregado, apresentar apenas os serviços contratados/configurados.
+  // Se o RPC falhar, manter o catálogo visível para não esconder funcionalidades por erro transitório.
+  const availableCodes=institutionBlueprint
+   ?[...new Set([...configured,...(institutionBlueprint.institution_type==='hospital'?['nursing']:[]),...managementModules])]
+   :hospitalCatalog;
+  const uniqueCodes=availableCodes.filter(code=>hospitalCatalog.includes(code)&&!routesAlreadyInMainMenu.has(code));
   host.innerHTML='<div class="nav-section"><div class="nav-label">MÓDULOS CLÍNICOS, OPERACIONAIS E DE GESTÃO</div><nav class="nav" aria-label="Módulos clínicos, operacionais e de gestão">'+uniqueCodes.map(code=>'<button type="button" data-configured-area="'+esc(code)+'"><span class="ico">▦</span>'+esc(names[code]||code)+'</button>').join('')+'</nav></div>';
   host.querySelectorAll('[data-configured-area]').forEach(btn=>btn.addEventListener('click',()=>openHospitalModule(btn.dataset.configuredArea)));
  }
