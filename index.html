@@ -3348,6 +3348,11 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('registrationServices').addEventListener('change',()=>{$('regBedCapacity').disabled=!document.querySelector('#registrationServices input[value="inpatient"]').checked;if($('regBedCapacity').disabled)$('regBedCapacity').value=''});
  $('regFacilityCount').addEventListener('change',()=>{$('regOperatingModel').value=Number($('regFacilityCount').value)>1?'multi_facility':'single_facility'});
  $('adminEmail').addEventListener('input',()=>{$('contactEmail').value=$('contactEmail').value||$('adminEmail').value});
+ $('entityNatureReg').addEventListener('change',()=>{
+  const isPublic=$('entityNatureReg').value==='public';
+  if(isPublic){$('legalFormReg').value='public_institution';$('businessModelReg').value='public_budget';if($('publicLevelReg').value==='not_applicable')$('publicLevelReg').value='national';document.querySelector('#fundingSourcesReg input[value="state_budget"]').checked=true;}
+  else if($('entityNatureReg').value==='private'){$('legalFormReg').value='limited_company';$('businessModelReg').value='fee_for_service';if($('publicLevelReg').value!=='not_applicable')$('publicLevelReg').value='not_applicable';}
+ });
  $('registerForm').addEventListener('submit',async e=>{try{supabase=client();await submitInstitutionRegistration(e)}catch(err){e.preventDefault();toast(err.message,'error')}});
  
  $('forgotBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email){toast('Introduza primeiro o seu email.','error');return}try{supabase=client();const {error}=await supabase.auth.resetPasswordForEmail(email);if(error)throw error;toast('Se o email estiver registado, receberá as instruções de recuperação.')}catch(err){toast(err.message,'error')}});
