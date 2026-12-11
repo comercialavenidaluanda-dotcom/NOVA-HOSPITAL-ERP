@@ -827,7 +827,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    const businessModels=[...document.querySelectorAll('#registrationBusinessModels input:checked')].map(x=>x.value);
    if(businessModelPrimary&&businessModels.includes(businessModelPrimary))businessModels.sort((a,b)=>a===businessModelPrimary?-1:b===businessModelPrimary?1:0);
    if(!businessModels.length)throw new Error('Seleccione pelo menos um modelo de receita ou financiamento.');
-   const natureMap={private:'private',public:'public',public_private:'public_private_partnership',nonprofit:'non_profit',faith_based:'non_profit',cooperative:'non_profit'};
+   const natureMap={private:'private',public:'public',public_private:'public_private_partnership',nonprofit:'non_profit',faith_based:'faith_based',cooperative:'cooperative'};
    const activity=$('businessActivityReg').value;
    const establishment=$('adaptiveEstablishmentTypeReg').value;
    if(establishment==='other'&&!$('otherEstablishmentDescription').value.trim())throw new Error('Descreva o tipo de estabelecimento.');
