@@ -1,0 +1,2 @@
+create index if not exists platform_administrators_created_by_idx on core.platform_administrators(created_by) where created_by is not null;
+create index if not exists platform_admin_events_subscription_idx on audit.platform_admin_events(subscription_id) where subscription_id is not null;
