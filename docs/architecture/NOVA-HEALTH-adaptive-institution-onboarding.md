@@ -186,6 +186,18 @@ Não assumir que todas as instituições públicas têm o mesmo regime. O cadast
 - Compatibilidade com o RPC de registo existente através do mapeamento dos novos tipos para os códigos legados aceites pelo backend actual.
 - Persistência do perfil adaptativo após confirmação do email e criação da organização.
 
+### Ligação às funcionalidades já existentes
+- O cadastro não cria módulos paralelos por especialidade.
+- O frontend resolve as especialidades seleccionadas para os códigos de módulos já existentes no ERP.
+- A configuração institucional e as especialidades são carregadas do perfil da organização e da tabela `core.organization_specialties`.
+- A navegação passa a apresentar apenas os módulos correspondentes à natureza, tipo de estabelecimento, linhas de serviço e especialidades.
+- Exemplos de associação:
+  - Medicina dentária: Consulta externa, Processo clínico, Diagnóstico, Farmácia, Profissionais e Financeiro.
+  - Ortopedia: Consulta externa, Processo clínico, Internamento, Cirurgia, Diagnóstico, Reabilitação, Profissionais e Financeiro.
+  - Psicologia / Psiquiatria: Psicologia, Processo clínico, Consulta externa, Profissionais e Financeiro; a Psiquiatria também pode utilizar Internamento e Urgência.
+  - Centro de saúde: Consulta externa, Urgência, Pediatria, Enfermagem, Diagnóstico, Farmácia e gestão.
+- Os módulos especializados existentes mantêm as suas rotas e implementações; os novos perfis apenas determinam a sua associação e visibilidade.
+
 ### Verificações efectuadas
 - A migration foi executada em transacção de ensaio terminada com `ROLLBACK`; o SQL foi aceite pelo PostgreSQL 17.
 - Verificação posterior confirmou que nenhuma das sete novas tabelas ficou persistida no projecto Supabase.
