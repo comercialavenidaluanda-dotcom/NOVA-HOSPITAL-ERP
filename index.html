@@ -3487,7 +3487,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
  $('businessActivityReg').addEventListener('change',()=>{applyActivityDefaults($('businessActivityReg').value,$('institutionTypeReg'),$('registrationServices'));applyAdaptiveRegistrationDefaults($('businessActivityReg').value);});
  applyAdaptiveRegistrationDefaults($('businessActivityReg').value);
  $('adaptiveEstablishmentTypeReg').addEventListener('change',()=>{$('otherEstablishmentWrap').classList.toggle('hidden',$('adaptiveEstablishmentTypeReg').value!=='other');});
- $('entityNatureReg').addEventListener('change',()=>{$('publicInstitutionFields').classList.toggle('hidden',!['public','public_private'].includes($('entityNatureReg').value));});
+ $('entityNatureReg').addEventListener('change',()=>{$('publicInstitutionFields').classList.toggle('hidden',!['public','public_private'].includes($('entityNatureReg').value));applyAdaptiveBusinessModelDefaults();});
  $('entityNatureReg').dispatchEvent(new Event('change'));
  $('businessModelReg').addEventListener('change',applyAdaptiveBusinessModelDefaults);
  document.querySelectorAll('#fundingSourcesReg input').forEach(input=>input.addEventListener('change',applyAdaptiveBusinessModelDefaults));
