@@ -600,8 +600,8 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    <div class="field"><label for="contactInstitution">NOME DA INSTITUIÇÃO *</label><input id="contactInstitution" required maxlength="180" placeholder="Nome da clínica ou hospital"></div>
    <div class="form-grid">
     <div class="field"><label for="contactPerson">NOME DO RESPONSÁVEL *</label><input id="contactPerson" required maxlength="120" placeholder="Nome completo"></div>
-    <div class="field"><label for="contactEmail">EMAIL DE CONTACTO *</label><input id="contactEmail" type="email" required maxlength="180" placeholder="email@instituicao.ao"></div>
-    <div class="field"><label for="contactPhone">TELEFONE *</label><input id="contactPhone" required maxlength="40" placeholder="+244 ..."></div>
+    <div class="field"><label for="contactModalEmail">EMAIL DE CONTACTO *</label><input id="contactModalEmail" type="email" required maxlength="180" placeholder="email@instituicao.ao"></div>
+    <div class="field"><label for="contactModalPhone">TELEFONE *</label><input id="contactModalPhone" required maxlength="40" placeholder="+244 ..."></div>
     <div class="field"><label for="contactType">TIPO DE INSTITUIÇÃO</label><select id="contactType"><option>Clínica</option><option>Hospital</option><option>Consultório médico</option><option>Policlínica</option><option>Centro de diagnóstico</option><option>Outro</option></select></div>
    </div>
    <div class="field"><label for="contactMessage">MENSAGEM / SERVIÇOS DE INTERESSE</label><textarea id="contactMessage" rows="3" maxlength="1500" placeholder="Conte-nos um pouco sobre a instituição e o que pretende."></textarea></div>
@@ -3546,8 +3546,8 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
    'PEDIDO DE ADESÃO INSTITUCIONAL — NOVA HOSPITAL ERP','',
    'Instituição: '+$('contactInstitution').value.trim(),
    'Responsável: '+$('contactPerson').value.trim(),
-   'Email: '+$('contactEmail').value.trim(),
-   'Telefone: '+$('contactPhone').value.trim(),
+   'Email: '+$('contactModalEmail').value.trim(),
+   'Telefone: '+$('contactModalPhone').value.trim(),
    'Tipo de instituição: '+$('contactType').value,'',
    'Mensagem: '+$('contactMessage').value.trim()
   ].join('\n');
