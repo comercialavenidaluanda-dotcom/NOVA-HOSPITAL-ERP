@@ -2938,9 +2938,9 @@ async function receivePharmacyStock(e){
     if(depError)throw depError;
     department.innerHTML='<option value="">Seleccione o departamento</option>'+((deps||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''));
    };
-   facility.addEventListener('change',()=>loadDepartments().catch(err=>toast(err.message||'Falha ao carregar departamentos','error')));
-   $('staffType').addEventListener('change',()=>{updateStaffSpecialtyOptions();updateStaffRolePreview().catch(err=>toast(err.message||'Falha ao consultar permissões','error'));});
-   $('staffRole').addEventListener('change',()=>loadStaffRolePermissions().catch(err=>toast(err.message||'Falha ao consultar permissões','error')));
+   facility.onchange=()=>loadDepartments().catch(err=>toast(err.message||'Falha ao carregar departamentos','error'));
+   $('staffType').onchange=()=>{updateStaffSpecialtyOptions();updateStaffRolePreview().catch(err=>toast(err.message||'Falha ao consultar permissões','error'));};
+   $('staffRole').onchange=()=>loadStaffRolePermissions().catch(err=>toast(err.message||'Falha ao consultar permissões','error'));
    updateStaffSpecialtyOptions();
    await updateStaffRolePreview();
    if((facilityResult.data||[]).length===1){facility.value=facilityResult.data[0].id;await loadDepartments();}
