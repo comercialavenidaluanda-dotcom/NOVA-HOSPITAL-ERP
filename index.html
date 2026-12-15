@@ -2886,11 +2886,11 @@ async function receivePharmacyStock(e){
   let staffAvailableRoles=[];
   let staffSpecialties=[];
   const staffRoleCandidates={physician:['physician'],nurse:['nurse'],laboratory_technician:['laboratory_technician'],imaging_technician:['imaging_technician'],pharmacist:['pharmacist'],midwife:['midwife'],psychologist:['psychologist'],therapist:['therapist','speech_therapist'],administrator:['hospital_admin'],other:['department_manager']};
-  const staffSpecialtyGroups={physician:['medical','surgical','mental_health'],nurse:['allied_health','public_health'],laboratory_technician:['diagnostics'],imaging_technician:['diagnostics'],pharmacist:[],midwife:['public_health','allied_health'],psychologist:['mental_health'],therapist:['rehabilitation','therapy'],administrator:[],other:[]};
+  const staffSpecialtyGroups={physician:['medical','surgical','mental_health'],nurse:['allied_health'],laboratory_technician:['diagnostics'],imaging_technician:['diagnostics'],pharmacist:[],midwife:['public_health'],psychologist:['mental_health'],therapist:['rehabilitation','therapy'],administrator:[],other:['other']};
   function updateStaffSpecialtyOptions(){
    const type=$('staffType')?.value,select=$('staffSpecialty');if(!select)return;
    const groups=staffSpecialtyGroups[type]||[];
-   const rows=staffSpecialties.filter(x=>groups.includes(x.specialty_group));
+   const rows=staffSpecialties.filter(x=>groups.includes(x.specialty_group)&&(type!=='nurse'||x.display_name==='Enfermagem'));
    select.innerHTML='<option value="">Sem especialidade específica</option>'+rows.map(x=>'<option value="'+esc(x.display_name)+'">'+esc(x.display_name)+'</option>').join('');
   }
   async function updateStaffRolePreview(){
