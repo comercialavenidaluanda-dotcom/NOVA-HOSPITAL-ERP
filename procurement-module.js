@@ -188,6 +188,7 @@ await A.printIssuedDocument(result);toast('Pedido emitido e arquivado no centro 
 }catch(err){toast(err.message||'Falha na emissão do pedido. Verifique as permissões documentais.','error');}
 }
 function bind(){
+if($('procReqLines')&&!$('procReqLines').querySelector('.proc-req-line'))addRequestLine();
 const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.procBound!=='1'){el.dataset.procBound='1';el.addEventListener(event,fn);}};
 once('procRequestForm','submit',submitRequest);once('procSupplierForm','submit',submitSupplier);once('procAddLine','click',addRequestLine);once('procRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
 once('procTabRequests','click',()=>{$('procRequestsPanel').classList.remove('hidden');$('procSuppliersPanel').classList.add('hidden');});
