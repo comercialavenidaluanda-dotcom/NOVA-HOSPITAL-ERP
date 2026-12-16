@@ -287,11 +287,12 @@ CREATE POLICY maintenance_requests_manage ON hospital.maintenance_requests
 CREATE POLICY maintenance_work_orders_read ON hospital.maintenance_work_orders
  FOR SELECT TO authenticated
  USING (
-   (core.has_org_permission(organization_id,'maintenance.read')
+   ((core.has_org_permission(organization_id,'maintenance.read')
+     OR (assigned_to=auth.uid() AND core.has_org_permission(organization_id,'maintenance.work_order.execute')))
     AND core.has_facility_department_access(organization_id,facility_id,department_id))
    OR EXISTS (
      SELECT 1 FROM hospital.maintenance_requests q
-     WHERE q.id=request_id AND q.organization_id=organization_id
+     WHERE q.id=request_id AND q.organization_id=hospital.maintenance_work_orders.organization_id
        AND q.requester_user_id=auth.uid()
        AND core.has_org_permission(q.organization_id,'maintenance.request.read_own')
    )
@@ -338,7 +339,7 @@ CREATE POLICY maintenance_events_read ON hospital.maintenance_events
       COALESCE((SELECT q.department_id FROM hospital.maintenance_requests q WHERE q.id=request_id),
                (SELECT w.department_id FROM hospital.maintenance_work_orders w WHERE w.id=work_order_id))))
    OR EXISTS (SELECT 1 FROM hospital.maintenance_requests q
-      WHERE q.id=request_id AND q.organization_id=organization_id
+      WHERE q.id=request_id AND q.organization_id=hospital.maintenance_events.organization_id
         AND q.requester_user_id=auth.uid()
         AND core.has_org_permission(q.organization_id,'maintenance.request.read_own'))
  );
@@ -375,7 +376,7 @@ CREATE POLICY it_support_messages_read ON hospital.it_support_messages
  USING (
    EXISTS (
      SELECT 1 FROM hospital.it_support_tickets t
-     WHERE t.id=ticket_id AND t.organization_id=organization_id
+     WHERE t.id=ticket_id AND t.organization_id=hospital.it_support_messages.organization_id
        AND (
          (core.has_org_permission(t.organization_id,'it.support.ticket.manage')
           AND core.has_facility_department_access(t.organization_id,t.facility_id,t.department_id)
@@ -391,7 +392,7 @@ CREATE POLICY it_support_messages_create ON hospital.it_support_messages
    author_user_id=auth.uid()
    AND EXISTS (
      SELECT 1 FROM hospital.it_support_tickets t
-     WHERE t.id=ticket_id AND t.organization_id=organization_id
+     WHERE t.id=ticket_id AND t.organization_id=hospital.it_support_events.organization_id
        AND (
          (t.requester_user_id=auth.uid() AND visibility='requester'
           AND core.has_org_permission(t.organization_id,'it.support.request.create'))
