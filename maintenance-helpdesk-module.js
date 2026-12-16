@@ -23,6 +23,7 @@
  const badge=(v)=>'<span class="status">'+esc(statusLabels[v]||priorityLabels[v]||v||'—')+'</span>';
  const empty=(s)=>'<div class="empty">'+esc(s)+'</div>';
  function render(code){
+  if(!code||code==='maintenance_helpdesk')code='maintenance';
   state.code=code;state.selectedTicket=null;
   const head=api().pageHead(code==='maintenance'?'Manutenção e infra-estruturas':'Informática e Helpdesk',
     code==='maintenance'?'Pedidos de intervenção, ordens de serviço e histórico técnico.':'Assistência aos colaboradores, tickets, atribuições e níveis de serviço.');
