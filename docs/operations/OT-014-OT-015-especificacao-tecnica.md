@@ -268,7 +268,7 @@ As interfaces devem respeitar os padrões visuais e de navegação já existente
 - Auditoria inicial do repositório: realizada.
 - Auditoria complementar de catálogo e estruturas Supabase: realizada em modo de leitura.
 - Especificação funcional/técnica preliminar: documentada e actualizada com evidência da base de dados.
-- Auditoria aprofundada de funções, triggers, Storage, contratos de API e navegação frontend: pendente.
+- Pesquisa de nomes de funções/views, triggers de equipamentos e inventário de buckets Storage: realizada; revisão integral de políticas Storage, contratos de API e navegação frontend: pendente.
 - Modelo físico final e permissões confirmadas: pendentes.
 - Migrações, APIs e interfaces: não implementadas por este documento.
 - Deploy e homologação: não realizados.
@@ -327,4 +327,17 @@ A lista actual de tabelas de aplicação não apresenta tabelas próprias de man
 3. Manter o inventário e histórico de equipamentos de diagnóstico em `clinical`; a OT-014 deverá integrá-los, não duplicá-los.
 4. Não criar inventário TI independente antes da decisão de fonte de verdade com OT-017 (património e activos).
 5. Considerar um novo domínio funcional para manutenção e Helpdesk apenas depois de pesquisar funções, views, triggers, Storage e código frontend. A escolha do schema e dos nomes físicos fica em aberto.
+
+
+
+### 12.6 Funções, views, triggers e Storage
+
+A pesquisa complementar no catálogo do PostgreSQL confirmou:
+
+- Não foram encontradas funções com nomes contendo `maint`, `support`, `ticket`, `asset` ou `helpdesk` nos esquemas funcionais pesquisados.
+- Não foram encontradas views com esses termos.
+- Os triggers identificados nas tabelas de equipamento de diagnóstico incluem `diagnostic_equipment_events_immutable`, que impede UPDATE e DELETE do histórico, e `diagnostic_interface_connection_state_guard`, que controla o estado de ligação das interfaces.
+- O Storage contém os buckets `hospital-documents`, `organization-assets` e `patient-photos`; os três estão configurados como privados na consulta. O bucket `organization-assets` deve ser avaliado para anexos técnicos e evidências, após análise das políticas existentes. Não criar bucket novo sem necessidade.
+
+A pesquisa por nomes não substitui a revisão de todas as funções, políticas de Storage e referências indirectas. Essa análise continua obrigatória antes da implementação.
 
