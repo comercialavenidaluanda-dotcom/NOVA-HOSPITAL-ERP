@@ -130,6 +130,7 @@ const {data:s}=await pharmacy().from('suppliers').select('legal_name').eq('id',o
 await issueDocument('PURCHASE_RECEIPT','procurement_receipt',id,{document_title:'Auto de recepção e conferência de bens',receipt_number:r.receipt_number,purchase_order:o.order_number,supplier:s?.legal_name||'—',received_items:items.map(i=>({quantity:i.quantity_received,condition:i.condition,notes:i.notes})),divergences:items.filter(i=>i.condition!=='good').map(i=>i.condition+': '+(i.notes||'')).join('\n')||'Sem divergências registadas.',received_by:A.currentUser?.email||'Utilizador autenticado',receipt_date:r.received_at,delivery_note_reference:r.delivery_note_reference});
 }
 async function registerReceivedAsset(item){
+if(Number(item.quantity_ordered)!==1)throw new Error('Para inventário individual, cada equipamento deve ser uma linha de encomenda com quantidade 1.');
 const code=prompt('Código patrimonial a atribuir:');if(!code)return;
 const name=prompt('Designação patrimonial:',item.item_description);if(!name)return;
 const categories=[['medical_equipment','Equipamento médico'],['it_equipment','Informática'],['furniture','Mobiliário'],['building_infrastructure','Instalações'],['vehicle','Viatura'],['power_equipment','Energia / gerador'],['other','Outro']];
