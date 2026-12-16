@@ -62,8 +62,8 @@ catch(err){status.textContent='Não foi possível gerar o relatório: '+(err.mes
 function exportCsv(){
 if(!data?.can_export){toast('A conta não tem permissão para exportar relatórios.','error');return;}
 const t=data.totals||{},rows=[['Indicador','Valor'],...Object.entries(t).filter(([k])=>!['maintenance_requests','maintenance_open','work_orders_open','helpdesk_tickets','helpdesk_open'].includes(k)).map(([k,v])=>[labels[k]||k,v]),[],['Data','Utentes','Episódios','Recepção','Admissões','Diagnósticos'],...(data.series||[]).map(x=>[x.date,x.patients,x.encounters,x.reception_visits,x.admissions,x.diagnostic_orders])];
-const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\\r\\n');
-const blob=new Blob(['\\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nova-hospital-estatisticas-'+data.period+'.csv';a.click();URL.revokeObjectURL(url);
+const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');
+const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nova-hospital-estatisticas-'+data.period+'.csv';a.click();URL.revokeObjectURL(url);
 }
 function bind(){
 const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.anBound!=='1'){el.dataset.anBound='1';el.addEventListener(event,fn);}};
