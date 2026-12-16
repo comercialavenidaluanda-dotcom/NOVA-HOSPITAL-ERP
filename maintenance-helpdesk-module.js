@@ -31,7 +31,7 @@ const k=$('opsKpis');if(k)k.innerHTML=A.stat('Pedidos de manutenção',state.req
 async function safeQuery(p){const r=await p;return r.error?{data:[],error:r.error}:{data:r.data||[],error:null};}
 async function load(){
 bind();
-const [f,d,m,w,t]=await Promise.all([
+const [f,d,m,w,t,a]=await Promise.all([
 safeQuery(A.supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name')),
 safeQuery(A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name')),
 safeQuery(db().from('maintenance_requests').select('*').eq('organization_id',org()).order('requested_at',{ascending:false}).limit(100)),
@@ -41,7 +41,7 @@ safeQuery(db().from('fixed_assets').select('id,asset_code,asset_name,facility_id
 ]);
 state.facilities=f.data;state.departments=d.data;state.requests=m.data;state.orders=w.data;state.tickets=t.data;state.assets=a.data;
 fillSelectors();renderRequests();
-const errors=[f,d,m,w,t].filter(x=>x.error);
+const errors=[f,d,m,w,t,a].filter(x=>x.error);
 if(errors.length)toast('Algumas listas não puderam ser consultadas. Verifique as permissões da função e da unidade.','error');
 }
 async function submitMaintenance(e){
