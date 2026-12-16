@@ -268,7 +268,7 @@ As interfaces devem respeitar os padrões visuais e de navegação já existente
 - Auditoria inicial do repositório: realizada.
 - Auditoria complementar de catálogo e estruturas Supabase: realizada em modo de leitura.
 - Especificação funcional/técnica preliminar: documentada e actualizada com evidência da base de dados.
-- Pesquisa de nomes de funções/views, triggers de equipamentos, inventário de buckets Storage e navegação/catálogo frontend: realizada; revisão integral de políticas Storage, contratos de API e fluxo de entitlements: pendente.
+- Pesquisa de nomes de funções/views, triggers de equipamentos, inventário de buckets Storage e navegação/catálogo frontend: realizada; revisão das políticas Storage do bucket organization-assets: realizada; contratos de API e fluxo de entitlements: pendentes.
 - Modelo físico final e permissões confirmadas: pendentes.
 - Migrações, APIs e interfaces: não implementadas por este documento.
 - Deploy e homologação: não realizados.
@@ -355,4 +355,16 @@ A leitura de `index.html` na branch `main` confirmou:
 O catálogo comercial `core.saas_module_catalog` contém actualmente oito pacotes de nível superior (gestão corporativa, utentes, gestão clínica, operações hospitalares, diagnóstico, finanças, operações empresariais e inteligência/compliance). Não existem códigos comerciais próprios de manutenção ou Helpdesk na lista consultada.
 
 **Decisão de desenho:** OT-014 e OT-015 devem ser desenhadas inicialmente como áreas funcionais internas, com permissões e navegação próprias. Não inserir novos pacotes, preços ou cobranças no catálogo comercial sem uma decisão comercial explícita. Antes da implementação, confirmar como as áreas funcionais se relacionam com os módulos contratados e com o mecanismo de entitlements/licenciamento.
+
+
+
+### 12.8 Políticas de Storage — ponto de segurança
+
+A revisão de `pg_policies` para `storage.objects` confirmou políticas próprias para o bucket privado `organization-assets`:
+
+- leitura condicionada às permissões `documents.settings.read` ou `org.manage`;
+- inserção, actualização e eliminação condicionadas a `documents.settings.manage` ou `org.manage`;
+- o caminho do objecto identifica a organização através do primeiro segmento.
+
+Estas permissões foram desenhadas para activos/documentos institucionais e não representam, por si só, autorização adequada para tickets de Helpdesk ou ordens de manutenção. **Não reutilizar estas políticas como autorização final para anexos de suporte.** Antes de anexar ficheiros a pedidos técnicos, desenhar políticas estreitas por organização e recurso, com permissões próprias, validação do caminho e testes negativos entre instituições. O bucket pode ser reutilizado tecnicamente apenas se o modelo de acesso for compatível e aprovado; caso contrário, criar um bucket separado só após justificação.
 
