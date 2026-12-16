@@ -98,7 +98,7 @@
  async function loadMaintenance(){
   const [rq,wo]=await Promise.all([
    hospital().from('maintenance_requests').select('id,request_code,title,status,priority,request_type,requested_at,facility_id,department_id,requester_user_id').eq('organization_id',org()).order('requested_at',{ascending:false}).limit(100),
-   hospital().from('maintenance_work_orders').select('id,order_code,request_id,status,priority,assigned_to,due_at,created_at,resolution_summary').eq('organization_id',org()).order('created_at',{ascending:false}).limit(100)
+   hospital().from('maintenance_work_orders').select('id,order_code,request_id,status,priority,assigned_to,facility_id,due_at,created_at,resolution_summary').eq('organization_id',org()).order('created_at',{ascending:false}).limit(100)
   ]);
   if(rq.error)throw rq.error;if(wo.error)throw wo.error;
   state.requests=rq.data||[];state.orders=wo.data||[];
