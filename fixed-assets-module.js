@@ -80,21 +80,25 @@ e.target.reset();$('asResidual').value='0';fillOptions();await load();await sele
 async function selectAsset(id){
 const host=$('assetDetail');if(!host)return;host.innerHTML='<div class="empty">A carregar ficha patrimonial…</div>';
 const asset=state.assets.find(x=>x.id===id);if(!asset)return;
-const [ass,ev]=await Promise.all([
+const [ass,ev,mr,diag]=await Promise.all([
 db().from('fixed_asset_assignments').select('*').eq('organization_id',org()).eq('asset_id',id).order('assigned_at',{ascending:false}).limit(50),
-db().from('fixed_asset_events').select('*').eq('organization_id',org()).eq('asset_id',id).order('occurred_at',{ascending:false}).limit(100)
+db().from('fixed_asset_events').select('*').eq('organization_id',org()).eq('asset_id',id).order('occurred_at',{ascending:false}).limit(100),
+db().from('maintenance_requests').select('id,request_code,title,status,priority,requested_at').eq('organization_id',org()).eq('asset_id',id).order('requested_at',{ascending:false}).limit(50),
+A.supabase.schema('clinical').from('diagnostic_equipment').select('id,asset_code,name,status,calibration_due,maintenance_due').eq('organization_id',org()).eq('fixed_asset_id',id).limit(10).catch(()=>({data:[],error:null}))
 ]);
 if(ass.error||ev.error){host.innerHTML='<div class="notice error">Não foi possível consultar a ficha completa: '+esc((ass.error||ev.error).message)+'</div>';return;}
 state.selected=asset;
 host.innerHTML='<div class="panel-head"><div><h2>'+esc(asset.asset_code)+' — '+esc(asset.asset_name)+'</h2><p class="small muted">'+esc(nice(asset.category))+' · '+esc(asset.location_label||'Localização não indicada')+'</p></div><span class="status">'+esc(nice(asset.operational_status))+'</span></div>'+
 '<div class="grid">'+A.stat('Valor de aquisição',fmt(asset.acquisition_cost)+' '+esc(asset.currency_code),'')+A.stat('Número de série',esc(asset.serial_number||'—'),'')+A.stat('Garantia até',date(asset.warranty_end),'')+A.stat('Último inventário',date(asset.last_inventory_at),'')+'</div>'+
-'<div class="toolbar"><button class="btn btn-primary" id="asAssign" type="button">Afectar a responsável</button><button class="btn btn-outline" id="asInventory" type="button">Registar inventário físico</button></div>'+
+'<div class="toolbar"><button class="btn btn-primary" id="asAssign" type="button">Afectar a responsável</button><button class="btn btn-outline" id="asInventory" type="button">Registar inventário físico</button><button class="btn btn-outline" id="asPreviewDoc" type="button">Pré-visualizar ficha</button><button class="btn btn-outline" id="asIssueDoc" type="button">Emitir ficha PDF</button></div>'+
 '<form id="asAssignForm" class="form-grid hidden"><div class="field"><label>Responsável *</label><input id="asAssignee" required maxlength="180"></div><div class="field"><label>Utilizador (UUID, opcional)</label><input id="asAssigneeId" maxlength="36"></div><div class="field"><label>Estado na entrega</label><select id="asAssignCondition"><option value="new">Novo</option><option value="good" selected>Bom</option><option value="fair">Razoável</option><option value="poor">Mau</option><option value="damaged">Danificado</option></select></div><div class="field wide"><label>Termos / observações</label><textarea id="asCustodyTerms" rows="2"></textarea></div><div class="toolbar"><button class="btn btn-primary" type="submit">Confirmar afectação</button></div></form>'+
 '<h3>Afectações e devoluções</h3>'+(ass.data.length?'<div class="table-wrap"><table><thead><tr><th>Responsável</th><th>Departamento</th><th>Entrega</th><th>Devolução</th><th>Estado</th></tr></thead><tbody>'+ass.data.map(x=>'<tr><td>'+esc(x.assigned_to_name)+'</td><td>'+esc(state.departments.find(d=>d.id===x.department_id)?.name||'—')+'</td><td>'+esc(date(x.assigned_at))+'</td><td>'+esc(date(x.returned_at))+'</td><td>'+esc(nice(x.return_condition||x.assignment_condition))+(x.returned_at?'':' <button class="btn btn-outline btn-sm" data-asset-return="'+esc(x.id)+'">Registar devolução</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem afectações registadas.</div>')+
+'<h3>Equipamento clínico associado</h3>'+(diag.data?.length?'<div class="table-wrap"><table><thead><tr><th>Código</th><th>Equipamento</th><th>Estado</th><th>Calibração</th><th>Manutenção</th></tr></thead><tbody>'+diag.data.map(x=>'<tr><td>'+esc(x.asset_code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(nice(x.status))+'</td><td>'+esc(date(x.calibration_due))+'</td><td>'+esc(date(x.maintenance_due))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem equipamento clínico especializado associado. O cadastro clínico mantém-se independente.</div>')+
+'<h3>Pedidos de manutenção associados</h3>'+(mr.data?.length?'<div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Assunto</th><th>Prioridade</th><th>Estado</th><th>Data</th></tr></thead><tbody>'+mr.data.map(x=>'<tr><td>'+esc(x.request_code||'—')+'</td><td>'+esc(x.title)+'</td><td>'+esc(nice(x.priority))+'</td><td>'+esc(nice(x.status))+'</td><td>'+esc(date(x.requested_at))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem pedidos de manutenção associados.</div>')+
 '<h3>Histórico patrimonial</h3>'+(ev.data.length?'<ul class="timeline">'+ev.data.map(x=>'<li><b>'+esc(nice(x.event_type))+'</b> · '+esc(date(x.occurred_at))+'<div class="small muted">'+esc(x.event_note||'')+'</div></li>').join('')+'</ul>':'<div class="empty">Sem eventos registados.</div>');
 $('asAssign').addEventListener('click',()=>$('asAssignForm').classList.toggle('hidden'));
 $('asAssignForm').addEventListener('submit',e=>assign(e,id));
-$('asInventory').addEventListener('click',()=>inventory(id));
+$('asInventory').addEventListener('click',()=>inventory(id));$('asPreviewDoc').addEventListener('click',()=>assetDocument(id,true));$('asIssueDoc').addEventListener('click',()=>assetDocument(id,false));
 host.querySelectorAll('[data-asset-return]').forEach(b=>b.addEventListener('click',()=>returnAsset(b.dataset.assetReturn,id)));
 }
 async function assign(e,id){
@@ -123,6 +127,16 @@ if(error){toast(error.message,'error');return;}
 const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'inventoried',event_note:'Verificação física do bem registada.'});
 if(ev.error)toast('Inventário actualizado, mas o histórico não foi registado: '+ev.error.message,'error');else toast('Verificação física registada.');
 await load();await selectAsset(id);
+}
+
+async function assetDocument(id,preview){
+const asset=state.assets.find(x=>x.id===id);if(!asset)return;
+const dept=state.departments.find(x=>x.id===asset.department_id)?.name||'—';
+const content={document_title:'Ficha de cadastro patrimonial',asset_code:asset.asset_code,asset_name:asset.asset_name,category:nice(asset.category),brand_model:[asset.brand,asset.model].filter(Boolean).join(' / ')||'—',serial_number:asset.serial_number||'—',location:[asset.location_label,dept].filter(Boolean).join(' / '),acquisition_date:asset.acquisition_date||'—',acquisition_value:asset.acquisition_cost??'—',currency:asset.currency_code,condition:nice(asset.asset_condition),operational_status:nice(asset.operational_status),supplier:asset.supplier_name||'—',warranty_end:asset.warranty_end||'—'};
+const issuedAt=new Date().toISOString();
+if(preview){await A.printIssuedDocument({document_code:'ASSET_REGISTER',document_number:'RASCUNHO — NÃO EMITIDO',issued_at:issuedAt,content_snapshot:{document_name:'Ficha de cadastro patrimonial',issued_at:issuedAt,template_config:{show_signature:true},paper_size:'A4',orientation:'portrait',institution:{header_title:'Pré-visualização',footer_text:'RASCUNHO — NÃO EMITIDO'},content}});return;}
+const result=await A.issueDocument({p_organization_id:org(),p_document_code:'ASSET_REGISTER',p_patient_id:null,p_related_resource_type:'asset',p_related_resource_id:id,p_content:content});
+await A.printIssuedDocument(result);toast('Ficha patrimonial emitida e arquivada.');
 }
 function bind(){
 const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.assetBound!=='1'){el.dataset.assetBound='1';el.addEventListener(event,fn);}};
