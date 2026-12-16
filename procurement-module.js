@@ -72,7 +72,7 @@ fillOptions();renderLists();
 if(r.error)toast('Sem acesso à lista de requisições: '+r.error.message,'error');
 if(s.error)toast('Sem acesso ao cadastro de fornecedores: '+s.error.message,'error');
 }
-async function reviewRequisition(id){try{const {error}=await A.supabase.rpc('api_review_procurement_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Requisição aprovada.');await issueApprovalDocument(id);await load();}catch(e){toast(e.message||'Falha na aprovação.','error');}}
+async function reviewRequisition(id){try{const {error}=await A.supabase.rpc('api_review_procurement_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Requisição aprovada.');try{await issueApprovalDocument(id);}catch(docError){toast('A requisição foi aprovada, mas o documento não foi emitido: '+docError.message,'error');}await load();}catch(e){toast(e.message||'Falha na aprovação.','error');}}
 async function registerQuote(id){try{
 const supplierCode=prompt('Código do fornecedor (cadastro partilhado):');if(!supplierCode)return;
 const supplier=state.suppliers.find(x=>x.supplier_code.toLowerCase()===supplierCode.trim().toLowerCase());if(!supplier)throw new Error('Fornecedor não encontrado.');
@@ -83,7 +83,7 @@ const quoteNo=prompt('Referência da cotação do fornecedor:','')||null;
 const {error:rpcError}=await A.supabase.rpc('api_create_procurement_quote',{p_organization_id:org(),p_requisition_id:id,p_supplier_id:supplier.id,p_quote_number:quoteNo,p_currency_code:'AOA',p_valid_until:null,p_delivery_days:null,p_payment_terms:null,p_notes:null,p_items:quoteItems});if(rpcError)throw rpcError;toast('Cotação registada.');await load();
 }catch(e){toast(e.message||'Falha ao registar cotação.','error');}}
 async function createOrder(id){try{const {error}=await A.supabase.rpc('api_create_order_from_quote',{p_organization_id:org(),p_quote_id:id,p_expected_delivery_date:null,p_payment_terms:null,p_delivery_terms:null,p_notes:null});if(error)throw error;toast('Encomenda criada em estado de rascunho.');await load();}catch(e){toast(e.message||'Falha ao criar encomenda.','error');}}
-async function approveOrder(id){try{const {error}=await A.supabase.rpc('api_approve_procurement_order',{p_organization_id:org(),p_order_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Encomenda aprovada e emitida.');await issueOrderDocument(id);await load();}catch(e){toast(e.message||'Falha ao emitir encomenda.','error');}}
+async function approveOrder(id){try{const {error}=await A.supabase.rpc('api_approve_procurement_order',{p_organization_id:org(),p_order_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Encomenda aprovada.');try{await issueOrderDocument(id);}catch(docError){toast('Encomenda aprovada, mas o PDF não foi emitido: '+docError.message,'error');}await load();}catch(e){toast(e.message||'Falha ao aprovar encomenda.','error');}}
 async function receiveOrder(id){try{
 const {data:items,error}=await hospital().from('procurement_order_items').select('id,quantity_ordered,quantity_received').eq('organization_id',org()).eq('order_id',id);if(error)throw error;
 const pending=(items||[]).filter(x=>Number(x.quantity_ordered)>Number(x.quantity_received));if(!pending.length)throw new Error('Não existem quantidades pendentes.');
@@ -92,8 +92,8 @@ for(const item of pending){const max=Number(item.quantity_ordered)-Number(item.q
 if(!received.length)throw new Error('Não indicou quantidades para recepção.');
 const note=prompt('Referência da guia de remessa (opcional):','')||null;
 const {data:receipt,error:rpcError}=await A.supabase.rpc('api_receive_procurement_order',{p_organization_id:org(),p_order_id:id,p_delivery_note_reference:note,p_notes:null,p_items:received});if(rpcError)throw rpcError;
-toast('Recepção registada.');await issueReceiptDocument(receipt.id);
-for(const line of received){const item=state.orderItems.find(x=>x.id===line.order_item_id);if(item&&confirm('Registar "'+item.item_description+'" como bem patrimonial?'))await registerReceivedAsset(item);}
+toast('Recepção registada.');try{await issueReceiptDocument(receipt.id);}catch(docError){toast('Recepção guardada, mas o auto PDF não foi emitido: '+docError.message,'error');}
+for(const line of received){const item=state.orderItems.find(x=>x.id===line.order_item_id);if(item&&confirm('Registar "'+item.item_description+'" como bem patrimonial?')){try{await registerReceivedAsset(item);}catch(assetError){toast('Recepção concluída; não foi possível registar o bem patrimonial: '+assetError.message,'error');}}}
 await load();
 }catch(e){toast(e.message||'Falha na recepção.','error');}}
 
