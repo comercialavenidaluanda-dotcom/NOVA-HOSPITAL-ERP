@@ -32,11 +32,11 @@ A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('
 ]);if(f.error)throw f.error;if(d.error)throw d.error;facilities=f.data||[];departments=d.data||[];
 $('anFacility').innerHTML='<option value="">Todas as unidades</option>'+facilities.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
 fillDepartments();
-$('anFacility').addEventListener('change',fillDepartments);
+if($('anFacility').dataset.anFacilityBound!=='1'){$('anFacility').dataset.anFacilityBound='1';$('anFacility').addEventListener('change',fillDepartments);}
 }
 function fillDepartments(){const f=$('anFacility').value;const rows=departments.filter(x=>!f||x.facility_id===f);$('anDepartment').innerHTML='<option value="">Todos os departamentos</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');}
 async function load(){
-if(!$('anPeriod'))return;const status=$('anStatus');status.textContent='A consultar dados agregados…';$('anExport').disabled=true;
+if(!$('anPeriod'))return;bind();if($('anFacility').options.length<=1)await loadOptions();const status=$('anStatus');status.textContent='A consultar dados agregados…';$('anExport').disabled=true;
 try{
 const args={p_organization_id:org(),p_period:$('anPeriod').value,p_facility_id:$('anFacility').value||null,p_department_id:$('anDepartment').value||null};
 const {data:d,error}=await A.supabase.rpc('get_organization_reporting_analytics',args);if(error)throw error;renderData(d);
@@ -49,9 +49,9 @@ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(
 const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='nova-hospital-analise-'+data.period+'.csv';a.click();URL.revokeObjectURL(url);
 }
 function bind(){
-$('anRefresh')?.addEventListener('click',()=>load().catch(e=>toast(e.message||'Falha na análise','error')));
-$('anPeriod')?.addEventListener('change',()=>load().catch(()=>{}));
-$('anExport')?.addEventListener('click',exportCsv);
+const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.anBound!=='1'){el.dataset.anBound='1';el.addEventListener(event,fn);}};
+once('anRefresh','click',()=>load().catch(e=>toast(e.message||'Falha na análise','error')));
+once('anPeriod','change',()=>load().catch(()=>{}));once('anExport','click',exportCsv);
 }
 window.NOVA_AnalyticsModule={render,load,bind,loadOptions};
 })();
