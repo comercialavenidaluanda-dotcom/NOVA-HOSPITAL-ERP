@@ -1,0 +1,133 @@
+(()=>{
+'use strict';
+const A=window.NOVA_ERP_API;
+if(!A)throw new Error('NOVA ERP bridge indisponível.');
+const $=A.$,esc=A.esc,toast=A.toast,org=()=>A.org(),db=()=>A.supabase.schema('hospital');
+let state={assets:[],facilities:[],departments:[],selected:null};
+const val=id=>($(id)?.value||'').trim();
+const fmt=v=>v==null||v===''?'—':new Intl.NumberFormat('pt-AO',{maximumFractionDigits:2}).format(Number(v));
+const date=v=>v?new Date(v).toLocaleDateString('pt-AO'):'—';
+const nice=v=>String(v||'').replaceAll('_',' ');
+const options=(rows,empty,fn)=>'<option value="">'+empty+'</option>'+rows.map(fn).join('');
+function render(){
+return A.pageHead('Gestão do Património','Cadastro, localização, afectação, estado de conservação e ciclo de vida dos bens da instituição.')+
+'<div class="grid" id="assetKpis">'+A.stat('Bens registados','—','Património')+A.stat('Em utilização','—','Activos')+A.stat('Em manutenção','—','Intervenções')+A.stat('Fora de serviço','—','Atenção')+'</div>'+
+'<div class="panel"><div class="panel-head"><div><h2>Registar bem patrimonial</h2><p class="small muted">Registe equipamentos, mobiliário, instalações técnicas, viaturas e outros activos não consumíveis. O inventário clínico especializado mantém a sua referência de origem.</p></div></div>'+
+'<form id="assetForm"><div class="form-grid">'+
+'<div class="field"><label>Código patrimonial *</label><input id="asCode" required maxlength="60" placeholder="PAT-000001"></div>'+
+'<div class="field"><label>Designação do bem *</label><input id="asName" required maxlength="180"></div>'+
+'<div class="field"><label>Categoria *</label><select id="asCategory" required><option value="">Seleccione</option><option value="medical_equipment">Equipamento médico</option><option value="it_equipment">Informática</option><option value="furniture">Mobiliário</option><option value="building_infrastructure">Instalações e infra-estruturas</option><option value="vehicle">Viaturas</option><option value="power_equipment">Energia e geradores</option><option value="other">Outro</option></select></div>'+
+'<div class="field"><label>Subcategoria</label><input id="asSubcategory" maxlength="100"></div>'+
+'<div class="field"><label>Unidade *</label><select id="asFacility" required></select></div>'+
+'<div class="field"><label>Departamento</label><select id="asDepartment"></select></div>'+
+'<div class="field"><label>Marca</label><input id="asBrand" maxlength="100"></div>'+
+'<div class="field"><label>Modelo</label><input id="asModel" maxlength="100"></div>'+
+'<div class="field"><label>Número de série</label><input id="asSerial" maxlength="120"></div>'+
+'<div class="field"><label>Código de barras</label><input id="asBarcode" maxlength="120"></div>'+
+'<div class="field"><label>Data de aquisição</label><input id="asAcquired" type="date"></div>'+
+'<div class="field"><label>Fornecedor</label><input id="asSupplier" maxlength="180"></div>'+
+'<div class="field"><label>Valor de aquisição</label><input id="asCost" type="number" min="0" step="0.01"></div>'+
+'<div class="field"><label>Moeda</label><select id="asCurrency"><option value="AOA">AOA — Kwanza</option><option value="USD">USD — Dólar</option><option value="EUR">EUR — Euro</option></select></div>'+
+'<div class="field"><label>Vida útil (meses)</label><input id="asLife" type="number" min="1" step="1"></div>'+
+'<div class="field"><label>Valor residual</label><input id="asResidual" type="number" min="0" step="0.01" value="0"></div>'+
+'<div class="field"><label>Fim da garantia</label><input id="asWarranty" type="date"></div>'+
+'<div class="field"><label>Estado de conservação</label><select id="asCondition"><option value="new">Novo</option><option value="good" selected>Bom</option><option value="fair">Razoável</option><option value="poor">Mau</option><option value="out_of_service">Fora de serviço</option></select></div>'+
+'<div class="field wide"><label>Localização exacta</label><input id="asLocation" maxlength="180" placeholder="Edifício, piso, sala, armazém…"></div>'+
+'<div class="field wide"><label>Descrição / observações</label><textarea id="asDescription" rows="2" maxlength="3000"></textarea></div>'+
+'</div><div class="toolbar"><button class="btn btn-primary" type="submit">Guardar bem patrimonial</button><button class="btn btn-outline" type="reset" id="asReset">Limpar formulário</button></div></form></div>'+
+'<div class="panel"><div class="panel-head"><div><h2>Inventário patrimonial</h2><p class="small muted">Pesquisa por código, designação, número de série ou código de barras.</p></div><button class="btn btn-outline" id="asRefresh" type="button">Actualizar</button></div>'+
+'<div class="toolbar"><input id="asSearch" placeholder="Pesquisar bem patrimonial…" style="min-width:240px"><select id="asStatus"><option value="">Todos os estados</option><option value="active">Em utilização</option><option value="in_maintenance">Em manutenção</option><option value="inactive">Inactivo</option><option value="disposed">Alienado</option><option value="written_off">Abatido</option></select></div>'+
+'<div id="assetList"><div class="empty">A carregar inventário…</div></div></div>'+
+'<div class="panel" id="assetDetail"><div class="empty">Seleccione um bem para consultar afectações e histórico.</div></div>';
+}
+function fillOptions(){
+const fac=options(state.facilities,'Seleccione a unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
+if($('asFacility'))$('asFacility').innerHTML=fac;
+const fill=()=>{const f=$('asFacility')?.value;const rows=state.departments.filter(x=>!f||x.facility_id===f);$('asDepartment').innerHTML=options(rows,'Sem departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');};
+if($('asFacility')&&$('asFacility').dataset.bound!=='1'){$('asFacility').dataset.bound='1';$('asFacility').addEventListener('change',fill);}
+fill();
+}
+function renderList(){
+const host=$('assetList');if(!host)return;
+const q=val('asSearch').toLowerCase(),status=val('asStatus');
+const rows=state.assets.filter(x=>(!status||x.operational_status===status)&&(!q||[x.asset_code,x.asset_name,x.serial_number,x.barcode,x.location_label].some(v=>String(v||'').toLowerCase().includes(q))));
+host.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Código / Bem</th><th>Categoria</th><th>Unidade / Local</th><th>Estado</th><th>Valor aquisição</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.asset_code)+'</b><br>'+esc(x.asset_name)+'</td><td>'+esc(nice(x.category))+'</td><td>'+esc(state.facilities.find(f=>f.id===x.facility_id)?.name||'—')+'<br>'+esc(x.location_label||'—')+'</td><td>'+esc(nice(x.operational_status))+' · '+esc(nice(x.asset_condition))+'</td><td>'+fmt(x.acquisition_cost)+' '+esc(x.currency_code)+'</td><td><button class="btn btn-outline btn-sm" data-asset-open="'+esc(x.id)+'" type="button">Consultar</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não foram encontrados bens com estes critérios.</div>';
+host.querySelectorAll('[data-asset-open]').forEach(b=>b.addEventListener('click',()=>selectAsset(b.dataset.assetOpen)));
+const k=$('assetKpis');if(k)k.innerHTML=A.stat('Bens registados',state.assets.length,'Património')+A.stat('Em utilização',state.assets.filter(x=>x.operational_status==='active').length,'Activos')+A.stat('Em manutenção',state.assets.filter(x=>x.operational_status==='in_maintenance').length,'Intervenções')+A.stat('Fora de serviço',state.assets.filter(x=>['inactive','disposed','written_off'].includes(x.operational_status)).length,'Atenção');
+}
+async function load(){
+bind();
+const [f,d,a]=await Promise.all([
+A.supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name'),
+A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name'),
+db().from('fixed_assets').select('*').eq('organization_id',org()).order('asset_code').limit(1000)
+]);
+if(f.error)throw f.error;if(d.error)throw d.error;if(a.error)throw a.error;
+state.facilities=f.data||[];state.departments=d.data||[];state.assets=a.data||[];
+fillOptions();renderList();
+}
+async function submit(e){
+e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
+try{
+const cost=val('asCost'),life=val('asLife'),residual=val('asResidual');
+const payload={organization_id:org(),facility_id:val('asFacility'),department_id:val('asDepartment')||null,asset_code:val('asCode'),asset_name:val('asName'),category:val('asCategory'),subcategory:val('asSubcategory')||null,brand:val('asBrand')||null,model:val('asModel')||null,serial_number:val('asSerial')||null,barcode:val('asBarcode')||null,acquisition_date:val('asAcquired')||null,acquisition_cost:cost===''?null:Number(cost),currency_code:val('asCurrency'),supplier_name:val('asSupplier')||null,useful_life_months:life===''?null:Number(life),residual_value:residual===''?0:Number(residual),warranty_end:val('asWarranty')||null,asset_condition:val('asCondition'),location_label:val('asLocation')||null,description:val('asDescription')||null,created_by:A.currentUser.id};
+const {data,error}=await db().from('fixed_assets').insert(payload).select('id,asset_code,asset_name').single();if(error)throw error;
+const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:payload.facility_id,asset_id:data.id,event_type:'registered',new_value:{asset_code:data.asset_code,asset_name:data.asset_name},event_note:'Registo inicial do bem patrimonial.'});
+if(ev.error)toast('Bem guardado, mas o histórico inicial não foi registado: '+ev.error.message,'error');else toast('Bem patrimonial registado com sucesso.');
+e.target.reset();$('asResidual').value='0';fillOptions();await load();await selectAsset(data.id);
+}catch(err){toast(err.message||'Não foi possível guardar o bem patrimonial. Verifique as permissões.','error');}finally{if(b)b.disabled=false;}
+}
+async function selectAsset(id){
+const host=$('assetDetail');if(!host)return;host.innerHTML='<div class="empty">A carregar ficha patrimonial…</div>';
+const asset=state.assets.find(x=>x.id===id);if(!asset)return;
+const [ass,ev]=await Promise.all([
+db().from('fixed_asset_assignments').select('*').eq('organization_id',org()).eq('asset_id',id).order('assigned_at',{ascending:false}).limit(50),
+db().from('fixed_asset_events').select('*').eq('organization_id',org()).eq('asset_id',id).order('occurred_at',{ascending:false}).limit(100)
+]);
+if(ass.error||ev.error){host.innerHTML='<div class="notice error">Não foi possível consultar a ficha completa: '+esc((ass.error||ev.error).message)+'</div>';return;}
+state.selected=asset;
+host.innerHTML='<div class="panel-head"><div><h2>'+esc(asset.asset_code)+' — '+esc(asset.asset_name)+'</h2><p class="small muted">'+esc(nice(asset.category))+' · '+esc(asset.location_label||'Localização não indicada')+'</p></div><span class="status">'+esc(nice(asset.operational_status))+'</span></div>'+
+'<div class="grid">'+A.stat('Valor de aquisição',fmt(asset.acquisition_cost)+' '+esc(asset.currency_code),'')+A.stat('Número de série',esc(asset.serial_number||'—'),'')+A.stat('Garantia até',date(asset.warranty_end),'')+A.stat('Último inventário',date(asset.last_inventory_at),'')+'</div>'+
+'<div class="toolbar"><button class="btn btn-primary" id="asAssign" type="button">Afectar a responsável</button><button class="btn btn-outline" id="asInventory" type="button">Registar inventário físico</button></div>'+
+'<form id="asAssignForm" class="form-grid hidden"><div class="field"><label>Responsável *</label><input id="asAssignee" required maxlength="180"></div><div class="field"><label>Utilizador (UUID, opcional)</label><input id="asAssigneeId" maxlength="36"></div><div class="field"><label>Estado na entrega</label><select id="asAssignCondition"><option value="new">Novo</option><option value="good" selected>Bom</option><option value="fair">Razoável</option><option value="poor">Mau</option><option value="damaged">Danificado</option></select></div><div class="field wide"><label>Termos / observações</label><textarea id="asCustodyTerms" rows="2"></textarea></div><div class="toolbar"><button class="btn btn-primary" type="submit">Confirmar afectação</button></div></form>'+
+'<h3>Afectações e devoluções</h3>'+(ass.data.length?'<div class="table-wrap"><table><thead><tr><th>Responsável</th><th>Departamento</th><th>Entrega</th><th>Devolução</th><th>Estado</th></tr></thead><tbody>'+ass.data.map(x=>'<tr><td>'+esc(x.assigned_to_name)+'</td><td>'+esc(state.departments.find(d=>d.id===x.department_id)?.name||'—')+'</td><td>'+esc(date(x.assigned_at))+'</td><td>'+esc(date(x.returned_at))+'</td><td>'+esc(nice(x.return_condition||x.assignment_condition))+(x.returned_at?'':' <button class="btn btn-outline btn-sm" data-asset-return="'+esc(x.id)+'">Registar devolução</button>')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem afectações registadas.</div>')+
+'<h3>Histórico patrimonial</h3>'+(ev.data.length?'<ul class="timeline">'+ev.data.map(x=>'<li><b>'+esc(nice(x.event_type))+'</b> · '+esc(date(x.occurred_at))+'<div class="small muted">'+esc(x.event_note||'')+'</div></li>').join('')+'</ul>':'<div class="empty">Sem eventos registados.</div>');
+$('asAssign').addEventListener('click',()=>$('asAssignForm').classList.toggle('hidden'));
+$('asAssignForm').addEventListener('submit',e=>assign(e,id));
+$('asInventory').addEventListener('click',()=>inventory(id));
+host.querySelectorAll('[data-asset-return]').forEach(b=>b.addEventListener('click',()=>returnAsset(b.dataset.assetReturn,id)));
+}
+async function assign(e,id){
+e.preventDefault();const asset=state.selected,b=e.submitter;if(b)b.disabled=true;
+try{
+const payload={organization_id:org(),facility_id:asset.facility_id,asset_id:id,department_id:asset.department_id,assigned_to_name:val('asAssignee'),assigned_to_user_id:val('asAssigneeId')||null,assignment_condition:val('asAssignCondition'),custody_terms:val('asCustodyTerms')||null,created_by:A.currentUser.id};
+const {data,error}=await db().from('fixed_asset_assignments').insert(payload).select('id').single();if(error)throw error;
+const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'assigned',new_value:{assigned_to_name:payload.assigned_to_name,assignment_id:data.id},event_note:'Bem afecto a responsável.'});
+if(ev.error)toast('Afectação guardada, mas o evento histórico falhou: '+ev.error.message,'error');else toast('Afectação registada.');
+await selectAsset(id);
+}catch(err){toast(err.message||'Não foi possível registar a afectação.','error');}finally{if(b)b.disabled=false;}
+}
+async function returnAsset(assignmentId,id){
+const asset=state.selected;const condition=prompt('Estado do bem na devolução (new, good, fair, poor, damaged):','good');if(!condition)return;
+if(!['new','good','fair','poor','damaged'].includes(condition)){toast('Estado de devolução inválido.','error');return;}
+const {error}=await db().from('fixed_asset_assignments').update({returned_at:new Date().toISOString(),return_condition:condition}).eq('id',assignmentId).eq('organization_id',org());
+if(error){toast(error.message,'error');return;}
+const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'returned',new_value:{assignment_id:assignmentId,return_condition:condition},event_note:'Devolução de bem patrimonial.'});
+if(ev.error)toast('Devolução registada, mas o histórico não foi actualizado: '+ev.error.message,'error');else toast('Devolução registada.');
+await selectAsset(id);
+}
+async function inventory(id){
+const asset=state.selected;
+const {error}=await db().from('fixed_assets').update({last_inventory_at:new Date().toISOString()}).eq('id',id).eq('organization_id',org());
+if(error){toast(error.message,'error');return;}
+const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'inventoried',event_note:'Verificação física do bem registada.'});
+if(ev.error)toast('Inventário actualizado, mas o histórico não foi registado: '+ev.error.message,'error');else toast('Verificação física registada.');
+await load();await selectAsset(id);
+}
+function bind(){
+const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.assetBound!=='1'){el.dataset.assetBound='1';el.addEventListener(event,fn);}};
+once('assetForm','submit',submit);once('asRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
+once('asSearch','input',renderList);once('asStatus','change',renderList);
+}
+window.NOVA_AssetModule={render,load,bind};
+})();
