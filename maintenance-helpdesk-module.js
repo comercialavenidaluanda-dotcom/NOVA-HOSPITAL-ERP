@@ -111,7 +111,7 @@
  }
  async function loadHelpdesk(){
   const [t,s]=await Promise.all([
-   hospital().from('it_support_tickets').select('id,ticket_code,subject,category,status,priority,created_at,requester_user_id,assigned_to,response_due_at,resolution_due_at').eq('organization_id',org()).order('created_at',{ascending:false}).limit(100),
+   hospital().from('it_support_tickets').select('id,ticket_code,subject,category,status,priority,created_at,requester_user_id,assigned_to,facility_id,response_due_at,resolution_due_at').eq('organization_id',org()).order('created_at',{ascending:false}).limit(100),
    hospital().from('it_support_sla_policies').select('id,priority,response_minutes,resolution_minutes,active').eq('organization_id',org()).order('priority')
   ]);
   if(t.error)throw t.error;if(s.error)throw s.error;
@@ -147,8 +147,8 @@
   const r=state.requests.find(x=>x.id===id);if(!r)throw new Error('Pedido não encontrado.');
   const {error}=await hospital().from('maintenance_work_orders').insert({organization_id:org(),facility_id:r.facility_id,department_id:r.department_id,request_id:r.id,priority:r.priority,created_by:user()?.id});
   if(error)throw error;
-  await hospital().from('maintenance_requests').update({status:'converted'}).eq('id',r.id).eq('organization_id',org());
-  notify('Ordem de serviço criada.');await refresh();
+  const upd=await hospital().from('maintenance_requests').update({status:'converted'}).eq('id',r.id).eq('organization_id',org());
+  notify(upd.error?'Ordem criada; o estado do pedido requer validação do responsável.':'Ordem de serviço criada.');await refresh();
  }
  async function updateOrder(id,values){
   const {error}=await hospital().from('maintenance_work_orders').update(values).eq('id',id).eq('organization_id',org());if(error)throw error;
