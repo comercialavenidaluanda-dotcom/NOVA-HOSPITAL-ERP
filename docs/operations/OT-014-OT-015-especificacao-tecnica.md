@@ -341,3 +341,18 @@ A pesquisa complementar no catálogo do PostgreSQL confirmou:
 
 A pesquisa por nomes não substitui a revisão de todas as funções, políticas de Storage e referências indirectas. Essa análise continua obrigatória antes da implementação.
 
+
+
+### 12.7 Navegação e catálogo de módulos no frontend
+
+A leitura de `index.html` na branch `main` confirmou:
+
+- A navegação principal é actualmente declarada no frontend, por secções (Centro de Comando, Assistência Clínica, Operações Hospitalares, Gestão Corporativa e Governação e Controlo).
+- Existe o contentor `configuredAreasNav` para áreas institucionais configuradas.
+- O catálogo funcional `renderModules()` usa uma lista de códigos recomendados e um mapa de rótulos/descrições. O mapa e a tabela de rotas actual não incluem códigos específicos para manutenção nem Helpdesk.
+- O mapa de rotas encaminha vários módulos para `moduleWorkspace`, pelo que a inclusão de um cartão no catálogo, isoladamente, não garante uma interface funcional.
+
+O catálogo comercial `core.saas_module_catalog` contém actualmente oito pacotes de nível superior (gestão corporativa, utentes, gestão clínica, operações hospitalares, diagnóstico, finanças, operações empresariais e inteligência/compliance). Não existem códigos comerciais próprios de manutenção ou Helpdesk na lista consultada.
+
+**Decisão de desenho:** OT-014 e OT-015 devem ser desenhadas inicialmente como áreas funcionais internas, com permissões e navegação próprias. Não inserir novos pacotes, preços ou cobranças no catálogo comercial sem uma decisão comercial explícita. Antes da implementação, confirmar como as áreas funcionais se relacionam com os módulos contratados e com o mecanismo de entitlements/licenciamento.
+
