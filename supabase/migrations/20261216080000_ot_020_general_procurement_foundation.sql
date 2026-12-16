@@ -56,6 +56,8 @@ CREATE TABLE IF NOT EXISTS hospital.procurement_requisitions (
    REFERENCES core.departments(id,facility_id,organization_id) ON DELETE RESTRICT
 );
 
+ALTER TABLE hospital.procurement_requisitions ADD CONSTRAINT procurement_requisitions_id_org_facility_uk UNIQUE(id,organization_id,facility_id);
+
 CREATE TABLE IF NOT EXISTS hospital.procurement_requisition_items (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL,
@@ -75,8 +77,7 @@ CREATE TABLE IF NOT EXISTS hospital.procurement_requisition_items (
    REFERENCES hospital.procurement_requisitions(id,organization_id,facility_id) ON DELETE RESTRICT
 );
 
-ALTER TABLE hospital.procurement_requisitions
- ADD CONSTRAINT procurement_requisitions_id_org_facility_uk UNIQUE(id,organization_id,facility_id);
+ALTER TABLE hospital.procurement_requisition_items ADD CONSTRAINT procurement_requisition_items_id_org_facility_uk UNIQUE(id,organization_id,facility_id);
 
 CREATE TABLE IF NOT EXISTS hospital.procurement_quotes (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -122,8 +123,6 @@ CREATE TABLE IF NOT EXISTS hospital.procurement_quote_items (
  CONSTRAINT procurement_quote_items_requisition_item_fk FOREIGN KEY(requisition_item_id,organization_id,facility_id)
    REFERENCES hospital.procurement_requisition_items(id,organization_id,facility_id) ON DELETE RESTRICT
 );
-ALTER TABLE hospital.procurement_requisition_items ADD CONSTRAINT procurement_requisition_items_id_org_facility_uk UNIQUE(id,organization_id,facility_id);
-
 CREATE TABLE IF NOT EXISTS hospital.procurement_orders (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL,
