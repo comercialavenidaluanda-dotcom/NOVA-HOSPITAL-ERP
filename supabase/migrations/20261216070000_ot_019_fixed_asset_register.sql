@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS hospital.fixed_assets (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT fixed_assets_org_code_uk UNIQUE (organization_id, asset_code),
+  CONSTRAINT fixed_assets_tenant_identity_uk UNIQUE (id, organization_id, facility_id),
   CONSTRAINT fixed_assets_currency_ck CHECK (currency_code ~ '^[A-Z]{3}$'),
   CONSTRAINT fixed_assets_residual_cost_ck CHECK (acquisition_cost IS NULL OR residual_value <= acquisition_cost),
   CONSTRAINT fixed_assets_warranty_dates_ck CHECK (warranty_end IS NULL OR warranty_start IS NULL OR warranty_end >= warranty_start),
@@ -61,7 +62,7 @@ CREATE TABLE IF NOT EXISTS hospital.fixed_asset_assignments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES core.organizations(id) ON DELETE RESTRICT,
   facility_id uuid NOT NULL REFERENCES core.facilities(id) ON DELETE RESTRICT,
-  asset_id uuid NOT NULL REFERENCES hospital.fixed_assets(id) ON DELETE RESTRICT,
+  asset_id uuid NOT NULL,
   department_id uuid REFERENCES core.departments(id) ON DELETE SET NULL,
   assigned_to_user_id uuid,
   assigned_to_name text NOT NULL,
@@ -75,7 +76,9 @@ CREATE TABLE IF NOT EXISTS hospital.fixed_asset_assignments (
   returned_document_id uuid,
   created_by uuid NOT NULL DEFAULT auth.uid(),
   created_at timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT fixed_asset_assignment_dates_ck CHECK (returned_at IS NULL OR returned_at >= assigned_at)
+  CONSTRAINT fixed_asset_assignment_dates_ck CHECK (returned_at IS NULL OR returned_at >= assigned_at),
+  CONSTRAINT fixed_asset_assignment_tenant_fk FOREIGN KEY (asset_id, organization_id, facility_id)
+    REFERENCES hospital.fixed_assets(id, organization_id, facility_id) ON DELETE RESTRICT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS fixed_asset_one_active_assignment_uidx
   ON hospital.fixed_asset_assignments(asset_id) WHERE returned_at IS NULL;
@@ -86,7 +89,7 @@ CREATE TABLE IF NOT EXISTS hospital.fixed_asset_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id uuid NOT NULL REFERENCES core.organizations(id) ON DELETE RESTRICT,
   facility_id uuid NOT NULL REFERENCES core.facilities(id) ON DELETE RESTRICT,
-  asset_id uuid NOT NULL REFERENCES hospital.fixed_assets(id) ON DELETE RESTRICT,
+  asset_id uuid NOT NULL,
   event_type text NOT NULL CHECK (event_type IN (
     'registered','updated','assigned','returned','transferred','condition_changed',
     'maintenance_started','maintenance_completed','inventoried','disposed','written_off'
@@ -96,7 +99,9 @@ CREATE TABLE IF NOT EXISTS hospital.fixed_asset_events (
   event_note text,
   related_maintenance_request_id uuid REFERENCES hospital.maintenance_requests(id) ON DELETE SET NULL,
   actor_user_id uuid DEFAULT auth.uid(),
-  occurred_at timestamptz NOT NULL DEFAULT now()
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT fixed_asset_event_tenant_fk FOREIGN KEY (asset_id, organization_id, facility_id)
+    REFERENCES hospital.fixed_assets(id, organization_id, facility_id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS fixed_asset_events_asset_time_idx
   ON hospital.fixed_asset_events(organization_id, asset_id, occurred_at DESC);
