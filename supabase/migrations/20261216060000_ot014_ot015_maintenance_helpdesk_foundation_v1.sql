@@ -392,7 +392,7 @@ CREATE POLICY it_support_messages_create ON hospital.it_support_messages
    author_user_id=auth.uid()
    AND EXISTS (
      SELECT 1 FROM hospital.it_support_tickets t
-     WHERE t.id=ticket_id AND t.organization_id=hospital.it_support_events.organization_id
+     WHERE t.id=ticket_id AND t.organization_id=hospital.it_support_messages.organization_id
        AND (
          (t.requester_user_id=auth.uid() AND visibility='requester'
           AND core.has_org_permission(t.organization_id,'it.support.request.create'))
@@ -408,7 +408,7 @@ CREATE POLICY it_support_events_read ON hospital.it_support_events
  USING (
    EXISTS (
      SELECT 1 FROM hospital.it_support_tickets t
-     WHERE t.id=ticket_id AND t.organization_id=organization_id
+     WHERE t.id=ticket_id AND t.organization_id=hospital.it_support_events.organization_id
        AND (
          (core.has_org_permission(t.organization_id,'it.support.ticket.manage')
           AND core.has_facility_department_access(t.organization_id,t.facility_id,t.department_id)
