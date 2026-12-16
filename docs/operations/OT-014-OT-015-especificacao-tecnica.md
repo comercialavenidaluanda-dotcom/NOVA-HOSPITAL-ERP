@@ -266,10 +266,65 @@ As interfaces devem respeitar os padrões visuais e de navegação já existente
 ## 11. Estado deste documento
 
 - Auditoria inicial do repositório: realizada.
-- Especificação funcional/técnica preliminar: documentada.
-- Auditoria completa do Supabase: pendente.
+- Auditoria complementar de catálogo e estruturas Supabase: realizada em modo de leitura.
+- Especificação funcional/técnica preliminar: documentada e actualizada com evidência da base de dados.
+- Auditoria aprofundada de funções, triggers, Storage, contratos de API e navegação frontend: pendente.
 - Modelo físico final e permissões confirmadas: pendentes.
 - Migrações, APIs e interfaces: não implementadas por este documento.
 - Deploy e homologação: não realizados.
 
 **Regra de execução:** preservar a arquitectura e os dados existentes; qualquer alteração técnica deve ser incremental, revista, testada e apresentada em pull request antes de integração na branch principal.
+
+
+## 12. Resultados da auditoria complementar ao Supabase (16-12-2026)
+
+Foi confirmado que o projecto consultado é **NOVA HOSPITAL ERP**, ref `kpeoczaqxucumgunfweq`, estado `ACTIVE_HEALTHY`, PostgreSQL 17.11. Não foi usado o projecto `earucsaqqtbllnqsxvlb`.
+
+### 12.1 Inventário de tabelas e RLS
+
+- O inventário devolveu 239 tabelas no total, incluindo esquemas de sistema e serviços geridos.
+- Foram identificadas 197 tabelas de aplicação nos esquemas funcionais.
+- As 197 tabelas de aplicação devolvidas pelo inventário têm RLS activo; não foi encontrada tabela de aplicação com RLS desactivado nesta consulta.
+- Não foi criada nem alterada qualquer tabela, política, função ou migração durante esta auditoria.
+
+Este resultado é uma fotografia do estado consultado e não substitui os testes negativos de isolamento por instituição/unidade.
+
+### 12.2 Estruturas existentes relevantes
+
+| Estrutura confirmada | Utilização para OT-014/OT-015 |
+|---|---|
+| `core.organizations` | Âmbito institucional obrigatório. |
+| `core.facilities` | Unidade hospitalar e respectiva instituição. |
+| `core.departments` | Departamentos ligados à unidade. |
+| `core.organization_memberships` | Associação de utilizadores à instituição e função. |
+| `core.user_profiles`, `core.user_facilities`, `core.user_departments` | Identidade e âmbito de utilizadores. |
+| `core.permissions`, `core.roles`, `core.role_permissions` | Catálogo e atribuição de permissões já existentes. |
+| `hospital.rooms` | Localização física existente, incluindo `floor_label`; não criar catálogo de salas duplicado. |
+| `clinical.diagnostic_equipment` | Activos de diagnóstico existentes, com código, fabricante, modelo, série, localização, estado e datas de manutenção/calibração. |
+| `clinical.diagnostic_equipment_events` | Eventos de instalação, calibração, manutenção preventiva/correctiva, inspecção e reparação. |
+| `audit.audit_events` | Trilho central de auditoria com instituição, unidade, actor, acção, recurso e data. |
+
+A lista actual de tabelas de aplicação não apresenta tabelas próprias de manutenção geral, ordens de serviço, Helpdesk, tickets, SLA ou inventário geral de activos. Esta conclusão resulta da consulta ao catálogo de tabelas pelos nomes e deve ser complementada pela pesquisa de funções e código antes de fechar o modelo.
+
+### 12.3 Permissões
+
+- O catálogo efectivo está em `core.permissions`, com atribuições em `core.role_permissions` e perfis em `core.roles`.
+- A pesquisa exacta por códigos contendo `maint`, `helpdesk`, `support`, `ticket` ou `asset` não devolveu permissões existentes.
+- Portanto, as permissões candidatas da secção 3.4 e 4.4 não devem ser inseridas ainda. Primeiro será preparada uma matriz de permissões e verificada a convenção actual de domínios, funções de validação e atribuição por perfil.
+
+### 12.4 Segurança já observada em estruturas reutilizáveis
+
+- `clinical.diagnostic_equipment` tem políticas RLS separadas para leitura, inserção e actualização, ligadas a permissões de diagnóstico e ao escopo da unidade/departamento.
+- `clinical.diagnostic_equipment_events` tem leitura e inserção controladas por permissões e escopo da unidade; os eventos associam o actor autenticado.
+- `core.facilities` e `core.departments` têm leitura por associação institucional e gestão por permissões próprias.
+- `hospital.rooms` tem leitura e gestão com verificação do escopo da unidade/departamento.
+- As políticas consultadas incluem também a política restritiva de controlo de rotação de palavra-passe.
+
+### 12.5 Ajustes à decisão de arquitectura
+
+1. Reutilizar `core.permissions`, `core.roles` e `core.role_permissions`; não criar um segundo catálogo de permissões.
+2. Reutilizar `hospital.rooms.floor_label` e a hierarquia instituição/unidade/departamento; só propor edifícios ou localizações adicionais se os requisitos operacionais não forem cobertos.
+3. Manter o inventário e histórico de equipamentos de diagnóstico em `clinical`; a OT-014 deverá integrá-los, não duplicá-los.
+4. Não criar inventário TI independente antes da decisão de fonte de verdade com OT-017 (património e activos).
+5. Considerar um novo domínio funcional para manutenção e Helpdesk apenas depois de pesquisar funções, views, triggers, Storage e código frontend. A escolha do schema e dos nomes físicos fica em aberto.
+
