@@ -2,7 +2,7 @@
 'use strict';
 const A=window.NOVA_ERP_API;if(!A)throw new Error('NOVA ERP bridge indisponível.');
 const $=A.$,esc=A.esc,toast=A.toast,org=()=>A.org(),hospital=()=>A.supabase.schema('hospital'),pharmacy=()=>A.supabase.schema('pharmacy');
-let state={facilities:[],departments:[],suppliers:[],requisitions:[],items:[],tab:'requests'};
+let state={facilities:[],departments:[],suppliers:[],requisitions:[],quotes:[],orders:[],items:[],tab:'requests'};
 const val=id=>($(id)?.value||'').trim();
 const fmt=v=>new Intl.NumberFormat('pt-AO',{maximumFractionDigits:2}).format(Number(v)||0);
 const date=v=>v?new Date(v).toLocaleDateString('pt-AO'):'—';
@@ -44,10 +44,17 @@ const r=$('procRequisitionList');if(r)r.innerHTML=state.requisitions.length?'<di
 const s=$('procSupplierList');if(s)s.innerHTML=state.suppliers.length?'<div class="table-wrap"><table><thead><tr><th>Código</th><th>Fornecedor</th><th>NIF</th><th>Contacto</th><th>Telefone</th><th>Estado</th></tr></thead><tbody>'+state.suppliers.map(x=>'<tr><td><b>'+esc(x.supplier_code)+'</b></td><td>'+esc(x.legal_name)+'</td><td>'+esc(x.tax_id||'—')+'</td><td>'+esc(x.contact_name||x.email||'—')+'</td><td>'+esc(x.phone||'—')+'</td><td>'+esc(label(x.status))+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não existem fornecedores visíveis para esta conta.</div>';
 const k=$('procKpis');if(k)k.innerHTML=A.stat('Requisições',state.requisitions.length,'Submetidas')+A.stat('Em análise',state.requisitions.filter(x=>['submitted','under_review'].includes(x.status)).length,'Aprovação')+A.stat('Encomendas','—','Fase seguinte')+A.stat('Fornecedores',state.suppliers.length,'Cadastro partilhado');
 r?.querySelectorAll('[data-proc-doc]').forEach(b=>b.addEventListener('click',()=>issueRequestDocument(b.dataset.procDoc)));
+r?.querySelectorAll('[data-proc-review]').forEach(b=>b.addEventListener('click',()=>reviewRequisition(b.dataset.procReview)));
+r?.querySelectorAll('[data-proc-quote]').forEach(b=>b.addEventListener('click',()=>registerQuote(b.dataset.procQuote)));
+const q=$('procQuoteList');if(q)q.innerHTML=state.quotes.length?'<div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th>Referência</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>'+state.quotes.map(x=>'<tr><td>'+esc(x.supplier_name||'Fornecedor')+'</td><td>'+esc(x.quote_number||x.id.slice(0,8))+'</td><td>'+fmt(x.total_amount)+' '+esc(x.currency_code)+'</td><td>'+esc(label(x.status))+'</td><td><button class="btn btn-outline btn-sm" data-proc-order="'+esc(x.id)+'">Criar encomenda</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem cotações.</div>';
+q?.querySelectorAll('[data-proc-order]').forEach(b=>b.addEventListener('click',()=>createOrder(b.dataset.procOrder)));
+const o=$('procOrderList');if(o)o.innerHTML=state.orders.length?'<div class="table-wrap"><table><thead><tr><th>N.º encomenda</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>'+state.orders.map(x=>'<tr><td>'+esc(x.order_number)+'</td><td>'+fmt(x.total_amount)+' '+esc(x.currency_code)+'</td><td>'+esc(label(x.status))+'</td><td>'+(x.status==='draft'?'<button class="btn btn-outline btn-sm" data-proc-issue="'+esc(x.id)+'">Aprovar e emitir</button>':'')+(['issued','partially_received'].includes(x.status)?'<button class="btn btn-outline btn-sm" data-proc-receive="'+esc(x.id)+'">Registar recepção</button>':'')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem encomendas.</div>';
+o?.querySelectorAll('[data-proc-issue]').forEach(b=>b.addEventListener('click',()=>approveOrder(b.dataset.procIssue)));
+o?.querySelectorAll('[data-proc-receive]').forEach(b=>b.addEventListener('click',()=>receiveOrder(b.dataset.procReceive)));
 }
 async function load(){
 bind();
-const [f,d,r,s]=await Promise.all([
+const [f,d,r,s,q,o]=await Promise.all([
 A.supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name'),
 A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name'),
 hospital().from('procurement_requisitions').select('*').eq('organization_id',org()).order('created_at',{ascending:false}).limit(200),
@@ -55,11 +62,23 @@ pharmacy().from('suppliers').select('id,supplier_code,legal_name,tax_id,contact_
 ]);
 if(f.error)throw f.error;if(d.error)throw d.error;
 state.facilities=f.data||[];state.departments=d.data||[];
-state.requisitions=r.error?[]:(r.data||[]);state.suppliers=s.error?[]:(s.data||[]);
+state.requisitions=r.error?[]:(r.data||[]);state.suppliers=s.error?[]:(s.data||[]);state.quotes=q.error?[]:(q.data||[]).map(x=>({...x,supplier_name:x.supplier?.legal_name}));state.orders=o.error?[]:(o.data||[]);
 fillOptions();renderLists();
 if(r.error)toast('Sem acesso à lista de requisições: '+r.error.message,'error');
 if(s.error)toast('Sem acesso ao cadastro de fornecedores: '+s.error.message,'error');
 }
+async function reviewRequisition(id){try{const {error}=await A.supabase.rpc('api_review_procurement_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Requisição aprovada.');await load();}catch(e){toast(e.message||'Falha na aprovação.','error');}}
+async function registerQuote(id){try{
+const supplierCode=prompt('Código do fornecedor (cadastro partilhado):');if(!supplierCode)return;
+const supplier=state.suppliers.find(x=>x.supplier_code.toLowerCase()===supplierCode.trim().toLowerCase());if(!supplier)throw new Error('Fornecedor não encontrado.');
+const {data:items,error}=await hospital().from('procurement_requisition_items').select('id,quantity').eq('organization_id',org()).eq('requisition_id',id).order('line_number');if(error)throw error;if(!items?.length)throw new Error('A requisição não tem linhas.');
+const price=Number(prompt('Preço unitário cotado (AOA):','0'));if(!Number.isFinite(price)||price<0)throw new Error('Preço inválido.');
+const quoteNo=prompt('Referência da cotação do fornecedor:','')||null;
+const {error:rpcError}=await A.supabase.rpc('api_create_procurement_quote',{p_organization_id:org(),p_requisition_id:id,p_supplier_id:supplier.id,p_quote_number:quoteNo,p_currency_code:'AOA',p_valid_until:null,p_delivery_days:null,p_payment_terms:null,p_notes:null,p_items:items.map(x=>({requisition_item_id:x.id,quantity:x.quantity,unit_price:price,tax_rate:0}))});if(rpcError)throw rpcError;toast('Cotação registada.');await load();
+}catch(e){toast(e.message||'Falha ao registar cotação.','error');}}
+async function createOrder(id){try{const {error}=await A.supabase.rpc('api_create_order_from_quote',{p_organization_id:org(),p_quote_id:id,p_expected_delivery_date:null,p_payment_terms:null,p_delivery_terms:null,p_notes:null});if(error)throw error;toast('Encomenda criada em estado de rascunho.');await load();}catch(e){toast(e.message||'Falha ao criar encomenda.','error');}}
+async function approveOrder(id){try{const {error}=await A.supabase.rpc('api_approve_procurement_order',{p_organization_id:org(),p_order_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Encomenda aprovada e emitida.');await load();}catch(e){toast(e.message||'Falha ao emitir encomenda.','error');}}
+async function receiveOrder(id){try{const {data:items,error}=await hospital().from('procurement_order_items').select('id,quantity_ordered,quantity_received').eq('organization_id',org()).eq('order_id',id);if(error)throw error;const pending=(items||[]).filter(x=>Number(x.quantity_ordered)>Number(x.quantity_received));if(!pending.length)throw new Error('Não existem quantidades pendentes.');const item=pending[0];const qty=Number(prompt('Quantidade recebida da primeira linha pendente (máx. '+(Number(item.quantity_ordered)-Number(item.quantity_received))+'):',String(Number(item.quantity_ordered)-Number(item.quantity_received))));if(!Number.isFinite(qty)||qty<=0)throw new Error('Quantidade inválida.');const note=prompt('Referência da guia de remessa (opcional):','')||null;const {error:rpcError}=await A.supabase.rpc('api_receive_procurement_order',{p_organization_id:org(),p_order_id:id,p_delivery_note_reference:note,p_notes:null,p_items:[{order_item_id:item.id,quantity_received:qty,condition:'good'}]});if(rpcError)throw rpcError;toast('Recepção registada.');await load();}catch(e){toast(e.message||'Falha na recepção.','error');}}
 async function submitRequest(e){
 e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
 try{
