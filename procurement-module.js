@@ -20,10 +20,7 @@ return A.pageHead('Aprovisionamento e Compras','Requisições internas, forneced
 '<div class="field wide"><label>Justificação da necessidade *</label><textarea id="prJustification" required minlength="5" maxlength="4000" rows="3"></textarea></div>'+
 '<div class="field"><label>Data necessária</label><input id="prNeededBy" type="date"></div><div class="field"><label>Centro de custo</label><input id="prCostCenter" maxlength="80"></div>'+
 '<div class="field"><label>Moeda</label><select id="prCurrency"><option value="AOA">AOA — Kwanza</option><option value="USD">USD — Dólar</option><option value="EUR">EUR — Euro</option></select></div>'+
-'<div class="field"><label>Categoria do artigo</label><select id="prCategory"><option value="general">Geral</option><option value="medical_supplies">Material médico</option><option value="consumables">Consumíveis</option><option value="equipment">Equipamento</option><option value="it">Informática</option><option value="maintenance">Manutenção</option><option value="services">Serviços</option></select></div>'+
-'<div class="field wide"><label>Descrição do material / serviço *</label><input id="prItem" required minlength="2" maxlength="240"></div>'+
-'<div class="field"><label>Quantidade *</label><input id="prQty" type="number" min="0.001" step="0.001" value="1" required></div><div class="field"><label>Unidade de medida</label><input id="prUnit" value="un" maxlength="24"></div>'+
-'<div class="field"><label>Custo unitário estimado</label><input id="prUnitCost" type="number" min="0" step="0.01" value="0"></div><div class="field"><label>Especificação técnica</label><input id="prSpec" maxlength="500"></div>'+
+'<div class="field wide"><label>Linhas de material / serviço *</label><div id="procReqLines"></div><button class="btn btn-outline btn-sm" id="procAddLine" type="button">+ Adicionar artigo / serviço</button></div>'+
 '<div class="field wide"><label>Observações</label><textarea id="prNotes" rows="2" maxlength="2000"></textarea></div>'+
 '</div><div class="toolbar"><button class="btn btn-primary" type="submit">Submeter requisição</button></div></form></div>'+
 '<div class="panel"><div class="panel-head"><div><h2>Requisições submetidas</h2><p class="small muted">Acompanhamento do circuito de aquisição.</p></div></div><div id="procRequisitionList"><div class="empty">A carregar requisições…</div></div></div></section>'+
@@ -34,6 +31,29 @@ return A.pageHead('Aprovisionamento e Compras','Requisições internas, forneced
 '<div class="field wide"><label>Observações</label><textarea id="psNotes" rows="2" maxlength="1500"></textarea></div></div><button class="btn btn-primary" type="submit">Guardar fornecedor</button></form></div>'+
 '<div class="panel"><h2>Cadastro de fornecedores</h2><div id="procSupplierList"><div class="empty">A carregar fornecedores…</div></div></div></section><div class="panel"><h2>Cotações e encomendas</h2><div class="grid"><div><h3>Cotações recebidas</h3><div id="procQuoteList"><div class="empty">A carregar…</div></div></div><div><h3>Encomendas</h3><div id="procOrderList"><div class="empty">A carregar…</div></div></div></div></div>';
 }
+
+const itemCategories=[['general','Geral'],['medical_supplies','Material médico'],['consumables','Consumíveis'],['equipment','Equipamento'],['it','Informática'],['maintenance','Manutenção'],['services','Serviços']];
+function addRequestLine(){
+const host=$('procReqLines');if(!host)return;
+const index=host.querySelectorAll('.proc-req-line').length;
+const row=document.createElement('div');row.className='proc-req-line panel';row.style.marginTop='10px';
+row.innerHTML='<div class="form-grid">'+
+'<div class="field wide"><label>Descrição *</label><input data-field="item_description" required minlength="2" maxlength="240"></div>'+
+'<div class="field"><label>Categoria</label><select data-field="item_category">'+itemCategories.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div>'+
+'<div class="field"><label>Quantidade *</label><input data-field="quantity" type="number" min="0.001" step="0.001" value="1" required></div>'+
+'<div class="field"><label>Unidade</label><input data-field="unit_of_measure" value="un" maxlength="24"></div>'+
+'<div class="field"><label>Custo unitário estimado</label><input data-field="estimated_unit_cost" type="number" min="0" step="0.01" value="0" required></div>'+
+'<div class="field wide"><label>Especificação técnica</label><input data-field="specification" maxlength="500"></div>'+
+'</div><div class="toolbar"><span class="small muted">Linha '+(index+1)+'</span><button class="btn btn-outline btn-sm" type="button" data-remove-line>Remover linha</button></div>';
+row.querySelector('[data-remove-line]').addEventListener('click',()=>{if(host.querySelectorAll('.proc-req-line').length<=1){toast('A requisição deve manter pelo menos uma linha.','error');return;}row.remove();renumberRequestLines();});
+host.appendChild(row);renumberRequestLines();
+}
+function renumberRequestLines(){const host=$('procReqLines');if(!host)return;host.querySelectorAll('.proc-req-line').forEach((row,i)=>{const tag=row.querySelector('.toolbar .small');if(tag)tag.textContent='Linha '+(i+1);});}
+function collectRequestLines(){
+const host=$('procReqLines');const rows=[...(host?.querySelectorAll('.proc-req-line')||[])];
+return rows.map(row=>{const get=k=>row.querySelector('[data-field="'+k+'"]')?.value?.trim()||'';return {item_description:get('item_description'),item_category:get('item_category'),quantity:Number(get('quantity')),unit_of_measure:get('unit_of_measure')||'un',estimated_unit_cost:Number(get('estimated_unit_cost')),specification:get('specification')||null};});
+}
+
 function fillOptions(){
 $('prFacility').innerHTML='<option value="">Seleccione a unidade</option>'+state.facilities.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
 const fill=()=>{const f=val('prFacility');$('prDepartment').innerHTML='<option value="">Seleccione o departamento</option>'+state.departments.filter(x=>!f||x.facility_id===f).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');};
@@ -142,9 +162,10 @@ if(error)throw error;toast('Bem '+data.asset_code+' registado no património.');
 async function submitRequest(e){
 e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
 try{
-const args={p_organization_id:org(),p_facility_id:val('prFacility'),p_department_id:val('prDepartment'),p_request_type:val('prType'),p_title:val('prTitle'),p_justification:val('prJustification'),p_priority:val('prPriority'),p_needed_by:val('prNeededBy')||null,p_currency_code:val('prCurrency'),p_item_description:val('prItem'),p_item_category:val('prCategory'),p_specification:val('prSpec')||null,p_quantity:Number(val('prQty')),p_unit_of_measure:val('prUnit')||'un',p_estimated_unit_cost:Number(val('prUnitCost')||0),p_cost_center:val('prCostCenter')||null,p_notes:val('prNotes')||null};
-const {data,error}=await A.supabase.rpc('api_create_procurement_requisition',args);if(error)throw error;
-e.target.reset();fillOptions();toast('Requisição '+data.request_code+' submetida com sucesso.');await load();
+const lines=collectRequestLines();if(!lines.length||lines.some(x=>!x.item_description||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.estimated_unit_cost)||x.estimated_unit_cost<0))throw new Error('Verifique a descrição, quantidade e custo de cada linha.');
+const args={p_organization_id:org(),p_facility_id:val('prFacility'),p_department_id:val('prDepartment'),p_request_type:val('prType'),p_title:val('prTitle'),p_justification:val('prJustification'),p_priority:val('prPriority'),p_needed_by:val('prNeededBy')||null,p_currency_code:val('prCurrency'),p_items:lines,p_cost_center:val('prCostCenter')||null,p_notes:val('prNotes')||null};
+const {data,error}=await A.supabase.rpc('api_create_procurement_requisition_multi',args);if(error)throw error;
+e.target.reset();$('procReqLines').innerHTML='';addRequestLine();fillOptions();toast('Requisição '+data.request_code+' submetida com '+data.line_count+' linha(s).');await load();
 }catch(err){toast(err.message||'Não foi possível submeter a requisição.','error');}finally{if(b)b.disabled=false;}
 }
 async function submitSupplier(e){
@@ -168,7 +189,7 @@ await A.printIssuedDocument(result);toast('Pedido emitido e arquivado no centro 
 }
 function bind(){
 const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.procBound!=='1'){el.dataset.procBound='1';el.addEventListener(event,fn);}};
-once('procRequestForm','submit',submitRequest);once('procSupplierForm','submit',submitSupplier);once('procRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
+once('procRequestForm','submit',submitRequest);once('procSupplierForm','submit',submitSupplier);once('procAddLine','click',addRequestLine);once('procRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
 once('procTabRequests','click',()=>{$('procRequestsPanel').classList.remove('hidden');$('procSuppliersPanel').classList.add('hidden');});
 once('procTabSuppliers','click',()=>{$('procSuppliersPanel').classList.remove('hidden');$('procRequestsPanel').classList.add('hidden');});
 }
