@@ -94,13 +94,17 @@ if(s.error)toast('Sem acesso ao cadastro de fornecedores: '+s.error.message,'err
 }
 async function reviewRequisition(id){try{const {error}=await A.supabase.rpc('api_review_procurement_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Requisição aprovada.');try{await issueApprovalDocument(id);}catch(docError){toast('A requisição foi aprovada, mas o documento não foi emitido: '+docError.message,'error');}await load();}catch(e){toast(e.message||'Falha na aprovação.','error');}}
 async function registerQuote(id){try{
+const req=state.requisitions.find(x=>x.id===id);if(!req)throw new Error('Requisição não encontrada.');
 const supplierCode=prompt('Código do fornecedor (cadastro partilhado):');if(!supplierCode)return;
 const supplier=state.suppliers.find(x=>x.supplier_code.toLowerCase()===supplierCode.trim().toLowerCase());if(!supplier)throw new Error('Fornecedor não encontrado.');
 const {data:items,error}=await hospital().from('procurement_requisition_items').select('id,quantity').eq('organization_id',org()).eq('requisition_id',id).order('line_number');if(error)throw error;if(!items?.length)throw new Error('A requisição não tem linhas.');
 const quoteItems=[];
 for(const item of items){const price=Number(prompt('Preço unitário (AOA) — linha '+(quoteItems.length+1)+':','0'));if(!Number.isFinite(price)||price<0)throw new Error('Preço inválido.');quoteItems.push({requisition_item_id:item.id,quantity:item.quantity,unit_price:price,tax_rate:0});}
 const quoteNo=prompt('Referência da cotação do fornecedor:','')||null;
-const {error:rpcError}=await A.supabase.rpc('api_create_procurement_quote',{p_organization_id:org(),p_requisition_id:id,p_supplier_id:supplier.id,p_quote_number:quoteNo,p_currency_code:'AOA',p_valid_until:null,p_delivery_days:null,p_payment_terms:null,p_notes:null,p_items:quoteItems});if(rpcError)throw rpcError;toast('Cotação registada.');await load();
+const currency=prompt('Moeda da proposta (AOA, USD ou EUR):',req.currency_code||'AOA');if(!['AOA','USD','EUR'].includes((currency||'').toUpperCase()))throw new Error('Moeda inválida.');
+const delivery=prompt('Prazo de entrega em dias (opcional):','');const deliveryDays=delivery?Number(delivery):null;if(deliveryDays!==null&&(!Number.isInteger(deliveryDays)||deliveryDays<0))throw new Error('Prazo de entrega inválido.');
+const payment=prompt('Condições de pagamento (opcional):','')||null;
+const {error:rpcError}=await A.supabase.rpc('api_create_procurement_quote',{p_organization_id:org(),p_requisition_id:id,p_supplier_id:supplier.id,p_quote_number:quoteNo,p_currency_code:currency.toUpperCase(),p_valid_until:null,p_delivery_days:deliveryDays,p_payment_terms:payment,p_notes:null,p_items:quoteItems});if(rpcError)throw rpcError;toast('Cotação registada.');await load();
 }catch(e){toast(e.message||'Falha ao registar cotação.','error');}}
 async function createOrder(id){try{const {error}=await A.supabase.rpc('api_create_order_from_quote',{p_organization_id:org(),p_quote_id:id,p_expected_delivery_date:null,p_payment_terms:null,p_delivery_terms:null,p_notes:null});if(error)throw error;toast('Encomenda criada em estado de rascunho.');await load();}catch(e){toast(e.message||'Falha ao criar encomenda.','error');}}
 async function approveOrder(id){try{const {error}=await A.supabase.rpc('api_approve_procurement_order',{p_organization_id:org(),p_order_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Encomenda aprovada.');try{await issueOrderDocument(id);}catch(docError){toast('Encomenda aprovada, mas o PDF não foi emitido: '+docError.message,'error');}await load();}catch(e){toast(e.message||'Falha ao aprovar encomenda.','error');}}
