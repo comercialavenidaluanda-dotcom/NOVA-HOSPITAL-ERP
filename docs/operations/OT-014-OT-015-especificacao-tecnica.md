@@ -368,3 +368,29 @@ A revisão de `pg_policies` para `storage.objects` confirmou políticas própria
 
 Estas permissões foram desenhadas para activos/documentos institucionais e não representam, por si só, autorização adequada para tickets de Helpdesk ou ordens de manutenção. **Não reutilizar estas políticas como autorização final para anexos de suporte.** Antes de anexar ficheiros a pedidos técnicos, desenhar políticas estreitas por organização e recurso, com permissões próprias, validação do caminho e testes negativos entre instituições. O bucket pode ser reutilizado tecnicamente apenas se o modelo de acesso for compatível e aprovado; caso contrário, criar um bucket separado só após justificação.
 
+### 12.9 Auditoria aprofundada do catálogo e encaminhamento frontend (16-12-2026)
+
+A leitura directa de index.html na branch main permitiu confirmar o comportamento do catálogo:
+
+- recommendedInstitutionModules() parte das linhas de serviço da instituição e acrescenta módulos por tipo de actividade, tipo de instituição, natureza jurídica, financiamento e número de unidades.
+- A camada comum acrescenta sempre finance, accounting, staff e security; instituições públicas ou público-privadas recebem também as áreas de orçamento, cabimentação, contratação e prestação de contas.
+- O mapa de códigos de renderModules() não contém maintenance, it_maintenance, helpdesk ou it_support.
+- openHospitalModule() valida se o código existe no mapa de rotas e encaminha os códigos conhecidos para páginas ou para moduleWorkspace. Os códigos de Manutenção e Helpdesk ainda não estão registados.
+- O estado visual Disponível é calculado a partir do texto descritivo do cartão, através de uma expressão regular que detecta palavras como desenvolvimento, preparada, identificada ou validar. Não é prova de entitlement, autorização no servidor ou conclusão funcional.
+- renderModuleWorkspace() apresenta um espaço genérico para vários códigos sem renderizador específico. Assim, um cartão ou rota adicionados sem implementação própria não constituem um módulo operacional.
+
+Conclusão técnica: a inclusão de OT-014/OT-015 exige mais do que acrescentar códigos ao catálogo. Deve existir uma definição de entitlement institucional, validação de permissões no servidor/RPC, renderizador funcional próprio, navegação e testes de acesso. O frontend deve apresentar o estado de preparação com base em dados de configuração/implementação explícitos, e não inferi-lo apenas do texto do cartão.
+
+### 12.10 Estado de acesso à auditoria Supabase nesta sessão
+
+Na tentativa de repetir a leitura do projecto oficial kpeoczaqxucumgunfweq, as operações de consulta de projecto, tabelas, migrações, Security Issues e SQL read-only devolveram MCP error -32600: You do not have permission to perform this action.
+
+Este erro indica que a ligação actualmente disponível não tem autorização para consultar o projecto. Não demonstra que o projecto esteja inactivo, que a base de dados tenha falhado ou que as políticas tenham mudado.
+
+Por conseguinte:
+- os resultados da auditoria Supabase registados nas secções anteriores mantêm-se como evidência histórica da consulta anterior, não como validação do estado actual;
+- não foi possível reconfirmar o catálogo de permissões, funções, grants, políticas RLS, Storage ou estado de migrações nesta sessão;
+- não foram executadas migrações, SQL de escrita, alterações de dados ou operações de publicação;
+- a implementação continua bloqueada até recuperar acesso de leitura e concluir a revisão de autorização/entitlements.
+
+Próximo passo obrigatório: restaurar a ligação autorizada ao projecto Supabase correcto e repetir a auditoria read-only antes de fechar o modelo físico ou preparar alterações de código.
