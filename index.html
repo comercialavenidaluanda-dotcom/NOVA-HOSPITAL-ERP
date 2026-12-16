@@ -2869,14 +2869,14 @@ async function receivePharmacyStock(e){
   function renderStaff(){
    return pageHead('Profissionais e equipa','Directório de profissionais associados à instituição.')+
     '<section class="panel"><div class="panel-head"><div><h2>Equipa institucional</h2><p class="small muted">Registos profissionais da instituição seleccionada.</p></div><div class="toolbar"><button class="btn btn-primary" id="staffAdd" type="button">＋ Adicionar profissional</button><button class="btn btn-outline" id="staffRefresh" type="button">Actualizar</button></div></div>'+
-    '<form id="staffInviteForm" class="panel hidden" style="margin:0 0 18px;background:var(--bg);box-shadow:none"><div class="panel-head"><div><h2>Novo profissional</h2><p class="small muted">Será enviado um convite individual para o email indicado. O acesso fica pendente de validação.</p></div><button class="btn btn-outline" id="staffCancel" type="button">Cancelar</button></div>'+
+    '<form id="staffInviteForm" class="panel hidden" style="margin:0 0 18px;background:var(--bg);box-shadow:none"><div class="panel-head"><div><h2>Novo colaborador</h2><p class="small muted">Convide profissionais clínicos ou colaboradores operacionais. Os técnicos de manutenção e agentes Helpdesk serão associados ao respectivo perfil de acesso, sem criar registos clínicos.</p></div><button class="btn btn-outline" id="staffCancel" type="button">Cancelar</button></div>'+
     '<div class="form-grid">'+
     '<div class="field"><label for="staffFullName">Nome completo *</label><input id="staffFullName" required maxlength="160" autocomplete="name"></div>'+
     '<div class="field"><label for="staffEmail">Email de acesso *</label><input id="staffEmail" type="email" required maxlength="254" autocomplete="email"></div>'+
-    '<div class="field"><label for="staffCode">Código profissional *</label><input id="staffCode" required maxlength="60" placeholder="Ex.: MED-TEST-0001"></div>'+
+    '<div class="field"><label for="staffCode">Código profissional *</label><input id="staffCode" maxlength="60" placeholder="Ex.: MED-TEST-0001"></div>'+
     '<div class="field"><label for="staffFacility">Unidade hospitalar *</label><select id="staffFacility" required><option value="">A carregar unidades…</option></select></div>'+
     '<div class="field"><label for="staffDepartment">Departamento *</label><select id="staffDepartment" required><option value="">Seleccione a unidade primeiro</option></select></div>'+
-    '<div class="field"><label for="staffType">Categoria profissional *</label><select id="staffType" required><option value="physician">Médico</option><option value="nurse">Enfermeiro</option><option value="laboratory_technician">Técnico de laboratório</option><option value="imaging_technician">Técnico de imagiologia</option><option value="pharmacist">Farmacêutico</option><option value="midwife">Enfermeiro obstetra / Parteira</option><option value="psychologist">Psicólogo</option><option value="therapist">Terapeuta</option><option value="administrator">Administrador</option><option value="other">Outro</option></select></div>'+
+    '<div class="field"><label for="staffType">Categoria do colaborador *</label><select id="staffType" required><option value="physician">Médico</option><option value="nurse">Enfermeiro</option><option value="laboratory_technician">Técnico de laboratório</option><option value="imaging_technician">Técnico de imagiologia</option><option value="pharmacist">Farmacêutico</option><option value="midwife">Enfermeiro obstetra / Parteira</option><option value="psychologist">Psicólogo</option><option value="therapist">Terapeuta</option><option value="administrator">Administrador</option><option value="maintenance_technician">Técnico de manutenção</option><option value="it_support_agent">Agente de Helpdesk</option><option value="other">Outro</option></select></div>'+
     '<div class="field"><label for="staffSpecialty">Especialidade</label><input id="staffSpecialty" maxlength="120" placeholder="Ex.: Pediatria, Cirurgia, Psicologia Clínica"></div>'+
     '<div class="field"><label for="staffLicense">Número da cédula / licença</label><input id="staffLicense" maxlength="100"></div>'+
     '<div class="field"><label for="staffLicenseIssuer">Entidade emissora</label><input id="staffLicenseIssuer" maxlength="120"></div>'+
@@ -2884,10 +2884,25 @@ async function receivePharmacyStock(e){
     '<div class="field"><label for="staffEmployment">Vínculo</label><select id="staffEmployment"><option value="employee">Colaborador</option><option value="contractor">Prestador de serviços</option><option value="visiting">Visitante</option><option value="intern">Estagiário</option><option value="other">Outro</option></select></div></div>'+
     '<div class="notice">A conta será criada através do convite seguro do Supabase Auth. Não introduza nem partilhe palavras-passe neste formulário.</div>'+
     '<div class="toolbar"><button class="btn btn-primary" id="staffInviteSubmit" type="submit">Enviar convite e registar profissional</button><span class="small muted">O estado inicial será «Pendente».</span></div></form>'+
-    '<div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div></section>';
+    '<div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div><section class="panel" style="margin-top:16px"><h3>Colaboradores operacionais</h3><p class="small muted">Técnicos de manutenção e agentes de Helpdesk associados à instituição.</p><div id="operationsStaffWorkspace"><div class="empty">A carregar colaboradores operacionais…</div></div></section></section>';
+  }
+  function updateStaffCategoryFields(){
+   const type=$('staffType')?.value||'';
+   const operations=['maintenance_technician','it_support_agent'].includes(type);
+   ['staffCode','staffSpecialty','staffLicense','staffLicenseIssuer','staffLicenseExpiry'].forEach(id=>{
+    const field=$(id)?.closest('.field');
+    if(field)field.classList.toggle('hidden',operations);
+    if($(id))$(id).required=id==='staffCode'&&!operations;
+   });
   }
   async function loadStaffFormOptions(){
    const facility=$('staffFacility'),department=$('staffDepartment');if(!facility||!department)return;
+   const typeSelect=$('staffType');
+   if(typeSelect&&!typeSelect.dataset.operationsChangeBound){
+    typeSelect.addEventListener('change',updateStaffCategoryFields);
+    typeSelect.dataset.operationsChangeBound='1';
+   }
+   updateStaffCategoryFields();
    const {data,error}=await supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).eq('status','active').order('name');
    if(error)throw error;
    const facilities=data||[];
@@ -2906,17 +2921,27 @@ async function receivePharmacyStock(e){
    e.preventDefault();
    const form=$('staffInviteForm'),btn=$('staffInviteSubmit');if(!form||!btn)return;
    const type=$('staffType').value;
-   const roleByType={physician:'physician',nurse:'nurse',laboratory_technician:'diagnostic_technician',imaging_technician:'diagnostic_technician',pharmacist:'pharmacist',midwife:'midwife',psychologist:'psychologist',therapist:'speech_therapist',administrator:'institution_admin',other:'department_manager'};
-   const payload={organization_id:org(),facility_id:$('staffFacility').value,department_id:$('staffDepartment').value,email:$('staffEmail').value.trim(),professional_code:$('staffCode').value.trim(),full_name:$('staffFullName').value.trim(),professional_type:type,role_key:(type==='physician'&&$('staffSpecialty').value.trim().toLowerCase()==='pediatria'?'pediatrician':roleByType[type]),specialty:$('staffSpecialty').value.trim()||null,license_number:$('staffLicense').value.trim()||null,license_issuer:$('staffLicenseIssuer').value.trim()||null,license_expires_on:$('staffLicenseExpiry').value||null,employment_type:$('staffEmployment').value};
-   if(!payload.facility_id||!payload.department_id||!payload.role_key){toast('Preencha a unidade, o departamento e a categoria profissional.','error');return;}
+   const isOperations=['maintenance_technician','it_support_agent'].includes(type);
+   const common={organization_id:org(),facility_id:$('staffFacility').value,department_id:$('staffDepartment').value,email:$('staffEmail').value.trim(),full_name:$('staffFullName').value.trim()};
+   if(!common.facility_id||!common.department_id){toast('Seleccione a unidade e o departamento do colaborador.','error');return;}
+   if(isOperations&&(type!=='maintenance_technician'&&type!=='it_support_agent')){toast('Categoria operacional inválida.','error');return;}
+   let endpoint='hospital-invite-professional',payload;
+   if(isOperations){
+    payload={...common,staff_type:type};
+    endpoint='hospital-invite-operations-staff';
+   }else{
+    const roleByType={physician:'physician',nurse:'nurse',laboratory_technician:'diagnostic_technician',imaging_technician:'diagnostic_technician',pharmacist:'pharmacist',midwife:'midwife',psychologist:'psychologist',therapist:'speech_therapist',administrator:'institution_admin',other:'department_manager'};
+    payload={...common,professional_code:$('staffCode').value.trim(),professional_type:type,role_key:(type==='physician'&&$('staffSpecialty').value.trim().toLowerCase()==='pediatria'?'pediatrician':roleByType[type]),specialty:$('staffSpecialty').value.trim()||null,license_number:$('staffLicense').value.trim()||null,license_issuer:$('staffLicenseIssuer').value.trim()||null,license_expires_on:$('staffLicenseExpiry').value||null,employment_type:$('staffEmployment').value};
+    if(!payload.professional_code||!payload.role_key){toast('Preencha o código profissional e a categoria.','error');return;}
+   }
    btn.disabled=true;btn.textContent='A enviar convite…';
    try{
-    const {data,error}=await supabase.functions.invoke('hospital-invite-professional',{body:payload});
+    const {data,error}=await supabase.functions.invoke(endpoint,{body:payload});
     if(error)throw error;
     if(!data||data.success!==true)throw new Error(data?.detail||data?.error||'Não foi possível concluir o convite.');
-    toast(data.account_reused?'Conta existente associada ao profissional; validação pendente.':'Convite enviado e profissional registado com estado pendente.');
-    form.reset();form.classList.add('hidden');await loadStaffWorkspace();
-   }catch(err){toast(err.message||'Falha ao convidar profissional','error');}
+    toast(isOperations?'Convite enviado e perfil operacional associado.':(data.account_reused?'Conta existente associada ao profissional; validação pendente.':'Convite enviado e profissional registado com estado pendente.'));
+    form.reset();form.classList.add('hidden');updateStaffCategoryFields();await loadStaffWorkspace();
+   }catch(err){toast(err.message||'Falha ao convidar colaborador','error');}
    finally{btn.disabled=false;btn.textContent='Enviar convite e registar profissional';}
   }
   async function loadStaffWorkspace(){
@@ -2927,7 +2952,7 @@ async function receivePharmacyStock(e){
     .eq('organization_id',org()).order('full_name',{ascending:true}).limit(500);
    if(error)throw error;
    const rows=Array.isArray(data)?data:[];
-   if(!rows.length){host.innerHTML='<div class="empty">Ainda não existem profissionais registados nesta instituição.</div>';return;}
+   if(!rows.length){host.innerHTML='<div class="empty">Ainda não existem profissionais clínicos registados nesta instituição.</div>';loadOperationsStaffWorkspace().catch(err=>{const box=$('operationsStaffWorkspace');if(box)box.innerHTML='<div class="notice warn">'+esc(err.message||'Não foi possível carregar colaboradores operacionais.')+'</div>';});return;}
    const facilityIds=[...new Set(rows.map(x=>x.facility_id).filter(Boolean))];
    const departmentIds=[...new Set(rows.map(x=>x.department_id).filter(Boolean))];
    const [facRes,depRes]=await Promise.all([
@@ -2940,6 +2965,39 @@ async function receivePharmacyStock(e){
    host.innerHTML='<div class="table-wrap"><table><thead><tr><th>Código</th><th>Profissional</th><th>Categoria</th><th>Especialidade</th><th>Unidade / Serviço</th><th>Estado</th></tr></thead><tbody>'+
     rows.map(x=>'<tr><td>'+esc(x.professional_code||'—')+'</td><td><strong>'+esc(x.full_name||'—')+'</strong><div class="small muted">'+esc(x.license_number||'')+'</div></td><td>'+esc(x.professional_type||'—')+'</td><td>'+esc(x.specialty||'—')+'</td><td>'+esc(facilities.get(x.facility_id)||'—')+'<div class="small muted">'+esc(departments.get(x.department_id)||'')+'</div></td><td><span class="status '+(x.status==='active'?'ok':'warn')+'">'+esc(x.status||'Por validar')+'</span></td></tr>').join('')+
     '</tbody></table></div><div class="small muted">'+rows.length+' registo(s) apresentado(s).</div>';
+   loadOperationsStaffWorkspace().catch(err=>{const box=$('operationsStaffWorkspace');if(box)box.innerHTML='<div class="notice warn">'+esc(err.message||'Não foi possível carregar colaboradores operacionais.')+'</div>';});
+  }
+  async function loadOperationsStaffWorkspace(){
+   const host=$('operationsStaffWorkspace');if(!host)return;
+   const roleRes=await supabase.schema('core').from('roles').select('id,role_key,display_name').eq('organization_id',org()).in('role_key',['maintenance_technician','it_support_agent']).eq('status','active');
+   if(roleRes.error)throw roleRes.error;
+   const roles=roleRes.data||[];
+   if(!roles.length){host.innerHTML='<div class="empty">Os perfis operacionais ainda não estão configurados nesta instituição.</div>';return;}
+   const roleIds=roles.map(x=>x.id);
+   const membershipRes=await supabase.schema('core').from('organization_memberships').select('user_id,role_id,membership_status').eq('organization_id',org()).in('role_id',roleIds).order('created_at',{ascending:false});
+   if(membershipRes.error)throw membershipRes.error;
+   const memberships=membershipRes.data||[];
+   if(!memberships.length){host.innerHTML='<div class="empty">Ainda não existem técnicos de manutenção ou agentes Helpdesk associados.</div>';return;}
+   const userIds=[...new Set(memberships.map(x=>x.user_id))];
+   const [profileRes,facilityRes,departmentRes]=await Promise.all([
+    supabase.schema('core').from('user_profiles').select('user_id,full_name').in('user_id',userIds),
+    supabase.schema('core').from('user_facilities').select('user_id,facility_id').eq('organization_id',org()).in('user_id',userIds),
+    supabase.schema('core').from('user_departments').select('user_id,department_id').eq('organization_id',org()).in('user_id',userIds)
+   ]);
+   if(profileRes.error)throw profileRes.error;if(facilityRes.error)throw facilityRes.error;if(departmentRes.error)throw departmentRes.error;
+   const facilityIds=[...new Set((facilityRes.data||[]).map(x=>x.facility_id))],departmentIds=[...new Set((departmentRes.data||[]).map(x=>x.department_id))];
+   const [facNames,depNames]=await Promise.all([
+    facilityIds.length?supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).in('id',facilityIds):Promise.resolve({data:[],error:null}),
+    departmentIds.length?supabase.schema('core').from('departments').select('id,name').eq('organization_id',org()).in('id',departmentIds):Promise.resolve({data:[],error:null})
+   ]);
+   if(facNames.error)throw facNames.error;if(depNames.error)throw depNames.error;
+   const profileMap=new Map((profileRes.data||[]).map(x=>[x.user_id,x.full_name]));
+   const roleMap=new Map(roles.map(x=>[x.id,x.display_name]));
+   const facilityMap=new Map((facNames.data||[]).map(x=>[x.id,x.name]));
+   const departmentMap=new Map((depNames.data||[]).map(x=>[x.id,x.name]));
+   host.innerHTML='<div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>Perfil</th><th>Unidade</th><th>Departamento</th><th>Estado</th></tr></thead><tbody>'+
+    memberships.map(m=>{const f=(facilityRes.data||[]).find(x=>x.user_id===m.user_id),d=(departmentRes.data||[]).find(x=>x.user_id===m.user_id);return '<tr><td>'+esc(profileMap.get(m.user_id)||'Colaborador')+'</td><td>'+esc(roleMap.get(m.role_id)||'—')+'</td><td>'+esc(facilityMap.get(f?.facility_id)||'—')+'</td><td>'+esc(departmentMap.get(d?.department_id)||'—')+'</td><td><span class="status '+(m.membership_status==='active'?'ok':'warn')+'">'+esc(m.membership_status)+'</span></td></tr>';}).join('')+
+    '</tbody></table></div><div class="small muted">'+memberships.length+' colaborador(es) operacional(is).</div>';
   }
   function renderPlatformAdmin(){return pageHead('Administração SaaS','Gestão central de instituições, contratos, licenças, módulos e capacidade.')+'<section class="panel"><div class="panel-head"><div><h2>Central de instituições</h2><p class="small muted">Acesso restrito a administradores da plataforma NOVA.</p></div><button class="btn btn-outline small" id="platformAdminRefresh" type="button">Actualizar</button></div><div id="platformAdminWorkspace"><div class="empty">A validar permissões…</div></div></section>';}
   async function loadPlatformAdminWorkspace(){
