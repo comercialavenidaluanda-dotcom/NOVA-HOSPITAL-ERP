@@ -51,6 +51,7 @@
  }
  function paint(data){
   const t=data.totals||{},cap=data.capacity||{},$=api().$;
+  const exportButton=$('analyticsExport');if(exportButton)exportButton.hidden=data.can_export!==true;
   const values={
    analyticsPatients:fmt(t.new_patients),analyticsEncounters:fmt(t.encounters),
    analyticsReception:fmt(t.reception_visits),analyticsAdmissions:fmt(t.admissions),
@@ -122,7 +123,7 @@
   }finally{state.loading=false;}
  }
  function exportCsv(){
-  if(!state.data){api().toast('Não existem dados carregados para exportar.','error');return;}
+  if(!state.data){api().toast('Não existem dados carregados para exportar.','error');return;}if(state.data.can_export!==true){api().toast('A sua conta não tem a permissão reports.export.','error');return;}
   const d=state.data,t=d.totals||{},rows=[
    ['NOVA HOSPITAL ERP — ANÁLISES E ESTATÍSTICAS'],['Período',d.period],['Início',d.period_start],['Fim',d.period_end],[],
    ['Indicador','Valor'],...Object.entries(t),[],['Capacidade','Valor'],...Object.entries(d.capacity||{}),[],
