@@ -19,7 +19,7 @@ function fillSelectors(){
 const facilities=opt(state.facilities,'Seleccione a unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
 ['opsMFacility','opsHFacility'].forEach(id=>{if($(id))$(id).innerHTML=facilities;});
 const update=(facilityId,departmentId)=>{const f=$(facilityId)?.value;const rows=state.departments.filter(x=>!f||x.facility_id===f);if($(departmentId))$(departmentId).innerHTML=opt(rows,'Seleccione o departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');};
-['opsMFacility','opsHFacility'].forEach((id,i)=>$(id)?.addEventListener('change',()=>update(id,i?'opsHDepartment':'opsMDepartment')));
+['opsMFacility','opsHFacility'].forEach((id,i)=>{const el=$(id);if(el&&el.dataset.opsDepartmentBound!=='1'){el.dataset.opsDepartmentBound='1';el.addEventListener('change',()=>update(id,i?'opsHDepartment':'opsMDepartment'));}});
 update('opsMFacility','opsMDepartment');update('opsHFacility','opsHDepartment');
 }
 function renderRequests(){
@@ -30,6 +30,7 @@ const k=$('opsKpis');if(k)k.innerHTML=A.stat('Pedidos de manutenção',state.req
 }
 async function safeQuery(p){const r=await p;return r.error?{data:[],error:r.error}:{data:r.data||[],error:null};}
 async function load(){
+bind();
 const [f,d,m,w,t]=await Promise.all([
 safeQuery(A.supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).order('name')),
 safeQuery(A.supabase.schema('core').from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name')),
@@ -59,11 +60,11 @@ e.target.reset();fillSelectors();toast('Ticket de Helpdesk aberto com sucesso.')
 }catch(err){toast(err.message||'Não foi possível abrir o ticket. Confirme as permissões.','error');}finally{b.disabled=false;}
 }
 function bind(){
-$('opsMaintenanceForm')?.addEventListener('submit',submitMaintenance);
-$('opsHelpdeskForm')?.addEventListener('submit',submitHelpdesk);
-$('opsRefresh')?.addEventListener('click',()=>load().catch(e=>toast(e.message,'error')));
-$('opsTabMaintenance')?.addEventListener('click',()=>{$('opsMaintenancePanel')?.classList.remove('hidden');$('opsHelpdeskPanel')?.classList.add('hidden');});
-$('opsTabHelpdesk')?.addEventListener('click',()=>{$('opsHelpdeskPanel')?.classList.remove('hidden');$('opsMaintenancePanel')?.classList.add('hidden');});
+const once=(id,event,fn)=>{const el=$(id);if(el&&el.dataset.opsBound!=='1'){el.dataset.opsBound='1';el.addEventListener(event,fn);}};
+once('opsMaintenanceForm','submit',submitMaintenance);once('opsHelpdeskForm','submit',submitHelpdesk);
+once('opsRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
+once('opsTabMaintenance','click',()=>{$('opsMaintenancePanel')?.classList.remove('hidden');$('opsHelpdeskPanel')?.classList.add('hidden');});
+once('opsTabHelpdesk','click',()=>{$('opsHelpdeskPanel')?.classList.remove('hidden');$('opsMaintenancePanel')?.classList.add('hidden');});
 }
 window.NOVA_MaintenanceHelpdeskModule={render,load,bind};
 })();
