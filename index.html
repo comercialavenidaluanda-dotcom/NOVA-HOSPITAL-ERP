@@ -3160,7 +3160,8 @@ function bindPage(){
    if($('docCenterCategory'))$('docCenterCategory').addEventListener('change',renderDocumentCenterTemplateOptions);
    if($('docCenterSearchPatient'))$('docCenterSearchPatient').addEventListener('click',searchDocumentCenterPatient);
    if($('docCenterPreview'))$('docCenterPreview').addEventListener('click',previewDocumentCenter);
-   if($('docCenterSaveDraft'))$('docCenterSaveDraft').addEventListener('click',()=>saveDocumentCenterDraft().catch(err=>toast(err.message||'Falha ao guardar rascunho.','error')));\n   if($('docCenterDraftRefresh'))$('docCenterDraftRefresh').addEventListener('click',loadDocumentCenterDrafts);
+   if($('docCenterSaveDraft'))$('docCenterSaveDraft').addEventListener('click',()=>saveDocumentCenterDraft().catch(err=>toast(err.message||'Falha ao guardar rascunho.','error')));
+   if($('docCenterDraftRefresh'))$('docCenterDraftRefresh').addEventListener('click',loadDocumentCenterDrafts);
    if($('docCenterIssueForm'))$('docCenterIssueForm').addEventListener('submit',submitDocumentCenter);
    if($('docCenterRefresh'))$('docCenterRefresh').addEventListener('click',loadDocumentCenterArchive);
    if($('catalogFacility'))$('catalogFacility').addEventListener('change',renderInstitutionalCatalogForFacility);
