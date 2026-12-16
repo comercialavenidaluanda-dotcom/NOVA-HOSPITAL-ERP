@@ -637,6 +637,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
   </nav></div>
   <div class="nav-section"><div class="nav-label">GOVERNAÇÃO E CONTROLO</div><nav class="nav" aria-label="Governação e controlo">
    <button data-page="security"><span class="ico">⌑</span>Segurança e auditoria</button>
+   <button data-page="analytics"><span class="ico">▥</span>Análises e Estatísticas</button>
    <button data-page="modules"><span class="ico">▦</span>Catálogo de módulos</button>
    <button data-page="platformAdmin"><span class="ico">▣</span>Administração SaaS</button>
   </nav></div>
@@ -650,7 +651,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
 
 <script>
 (() => {
- const PAGE_TITLES={overview:'Painel geral',patients:'Pacientes',reception:'Recepção',emergency:'Urgência e Emergência',diagnostics:'Pedidos de diagnóstico',documents:'Documentos hospitalares',accounting:'Contabilidade',finance:'Financeiro e facturação',inpatient:'Internamento e camas',psychology:'Psicologia',clinical:'Processo clínico',staff:'Profissionais',definitions:'Definições técnicas',modules:'Todos os módulos',security:'Segurança e auditoria',platformAdmin:'Administração SaaS',moduleWorkspace:'Módulo hospitalar'};
+ const PAGE_TITLES={overview:'Painel geral',patients:'Pacientes',reception:'Recepção',emergency:'Urgência e Emergência',diagnostics:'Pedidos de diagnóstico',documents:'Documentos hospitalares',accounting:'Contabilidade',finance:'Financeiro e facturação',inpatient:'Internamento e camas',psychology:'Psicologia',clinical:'Processo clínico',staff:'Profissionais',definitions:'Definições técnicas',modules:'Todos os módulos',security:'Segurança e auditoria',analytics:'Análises e Estatísticas',platformAdmin:'Administração SaaS',moduleWorkspace:'Módulo hospitalar'};
  const PROJECT_URL='https://kpeoczaqxucumgunfweq.supabase.co';
  const DEFAULT_PUBLISHABLE_KEY='sb_publishable_9R24dJWZvB5fIJI-zUbDcA_dUAxjDSV';
  let pharmacyActiveInventoryCountId=null;
@@ -2256,7 +2257,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const codes=new Set(services);
   const add=(...items)=>items.forEach(x=>codes.add(x));
   // Every healthcare provider receives the common institutional management layer.
-  add('finance','accounting','staff','security','maintenance','it_support');
+  add('finance','accounting','staff','security','maintenance','it_support','analytics');
   const activityMap={
    general_hospital:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','intelligence'],
    primary_health_center:['outpatient','emergency','pediatrics','pharmacy','diagnostics'],
@@ -2308,7 +2309,8 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    finance:['＄','Gestão Financeira e Facturação','Facturação, pagamentos, caixa, catálogo de serviços e controlo financeiro.','Módulo financeiro disponível'],
    staff:['♧','Recursos Humanos e Profissionais','Directório institucional, dados profissionais, especialidades e afectação por unidade.','Gestão de profissionais disponível'],
    security:['⌑','Segurança, Auditoria e Conformidade','Auditoria de eventos, controlo de acessos e governação institucional.','Centro de segurança disponível'],
-   intelligence:['▥','Indicadores e Business Intelligence','Painel executivo, indicadores operacionais e análise da actividade hospitalar.','Painel de indicadores disponível'],
+   intelligence:['▥','Inteligência e Business Intelligence','Painel executivo e análise geral da actividade hospitalar.','Painel executivo disponível'],
+   analytics:['▤','Análises e Estatísticas','Relatórios agregados clínicos, hospitalares, financeiros e operacionais, com filtros por unidade e período.','Módulo de análise institucional disponível'],
    dental:['⚕','Medicina dentária','Plano odontológico, odontograma, tratamentos, procedimentos, materiais e seguimento.','Especialidade identificada · formulários clínicos específicos em desenvolvimento'],
    orthopedics:['♿','Ortopedia e traumatologia','Avaliação músculo-esquelética, traumatologia, procedimentos, reabilitação e seguimento.','Especialidade identificada · fluxos específicos em desenvolvimento'],
    psychiatry:['🧠','Psiquiatria','Avaliação psiquiátrica, seguimento, planos terapêuticos e articulação com psicologia.','Especialidade identificada · fluxos específicos em desenvolvimento'],
@@ -2340,7 +2342,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    '<div class="module-grid">'+(cards||'<div class="empty">Não existem áreas recomendadas. Configure a actividade e as linhas de serviço no Perfil institucional.</div>')+'</div>';
  }
  function openHospitalModule(code){
-  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'diagnostics',imaging:'diagnostics',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',intelligence:'overview',dental:'moduleWorkspace',orthopedics:'moduleWorkspace',psychiatry:'moduleWorkspace',public_budget:'moduleWorkspace',public_commitments:'moduleWorkspace',public_procurement:'moduleWorkspace',public_reporting:'moduleWorkspace',insurance_management:'finance',procurement:'moduleWorkspace',inventory:'moduleWorkspace',multi_facility_management:'moduleWorkspace',maintenance:'moduleWorkspace',it_support:'moduleWorkspace'};
+  const routes={outpatient:'patients',inpatient:'inpatient',emergency:'emergency',pharmacy:'moduleWorkspace',nursing:'moduleWorkspace',surgery:'moduleWorkspace',maternity:'moduleWorkspace',pediatrics:'moduleWorkspace',laboratory:'diagnostics',imaging:'diagnostics',rehabilitation:'moduleWorkspace',home_care:'moduleWorkspace',psychology:'psychology',clinical:'clinical',diagnostics:'diagnostics',accounting:'accounting',finance:'finance',staff:'staff',security:'security',analytics:'analytics',intelligence:'overview',dental:'moduleWorkspace',orthopedics:'moduleWorkspace',psychiatry:'moduleWorkspace',public_budget:'moduleWorkspace',public_commitments:'moduleWorkspace',public_procurement:'moduleWorkspace',public_reporting:'moduleWorkspace',insurance_management:'finance',procurement:'moduleWorkspace',inventory:'moduleWorkspace',multi_facility_management:'moduleWorkspace',maintenance:'moduleWorkspace',it_support:'moduleWorkspace'};
   if(!Object.prototype.hasOwnProperty.call(routes,code)){toast('Este módulo não está configurado para esta instituição.','error');return;}
   currentModuleCode=code;activeModuleFilter=null;navigate(routes[code]);
  }
@@ -3046,7 +3048,7 @@ async function receivePharmacyStock(e){
     '<div class="notice warn">Esta área apresenta o estado guardado. A emissão fiscal em produção continua dependente da validação documental e da homologação aplicável.</div>';
   }
 
-  function getPageRenderer(page){const renderers={overview:renderOverview,patients:renderPatients,reception:renderReception,emergency:renderEmergencyWorkspace,diagnostics:renderDiagnosticWorkspace,documents:renderDocumentCenter,accounting:renderAccounting,finance:renderFinance,inpatient:renderInpatient,psychology:renderPsychology,clinical:renderClinical,staff:renderStaff,definitions:renderDefinitions,modules:renderModules,security:()=>window.NOVA_SecurityModule?window.NOVA_SecurityModule.render():renderUnavailablePage("security"),platformAdmin:renderPlatformAdmin,moduleWorkspace:renderModuleWorkspace};return renderers[page]||(()=>renderUnavailablePage(page));}
+  function getPageRenderer(page){const renderers={overview:renderOverview,patients:renderPatients,reception:renderReception,emergency:renderEmergencyWorkspace,diagnostics:renderDiagnosticWorkspace,documents:renderDocumentCenter,accounting:renderAccounting,finance:renderFinance,inpatient:renderInpatient,psychology:renderPsychology,clinical:renderClinical,staff:renderStaff,definitions:renderDefinitions,modules:renderModules,security:()=>window.NOVA_SecurityModule?window.NOVA_SecurityModule.render():renderUnavailablePage("security"),analytics:()=>window.NOVA_AnalyticsModule?window.NOVA_AnalyticsModule.render():renderUnavailablePage("analytics"),platformAdmin:renderPlatformAdmin,moduleWorkspace:renderModuleWorkspace};return renderers[page]||(()=>renderUnavailablePage(page));}
   function navigate(page){currentPage=page;$('topTitle').textContent=page==='moduleWorkspace'?((({nursing:'Enfermagem',outpatient:'Consulta externa',inpatient:'Internamento e camas',emergency:'Urgência e Emergência',pediatrics:'Pediatria e Neonatologia',surgery:'Cirurgia / Bloco Operatório',maternity:'Maternidade',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia e Aprovisionamento',rehabilitation:'Reabilitação',home_care:'Cuidados domiciliários',maintenance:'Manutenção e infra-estruturas',it_support:'Informática e Helpdesk'})[currentModuleCode])||'Módulo hospitalar'):(PAGE_TITLES[page]||'NOVA HOSPITAL ERP');document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('pageContent').innerHTML=getPageRenderer(page)();bindPage();if(page==='overview')loadDashboardSummary();if(page==='staff')loadStaffWorkspace().catch(err=>toast(err.message||'Falha ao carregar profissionais','error'));if(page==='definitions')loadDefinitionsWorkspace().catch(err=>toast(err.message||'Falha ao carregar definições','error'));if(page==='documents')loadDocumentCenter().catch(err=>toast(err.message||'Falha ao abrir centro documental','error'));if(page==='finance')loadFinanceWorkspace().catch(err=>toast(err.message||'Sem acesso ao módulo financeiro','error'));if(page==='inpatient')loadInpatientWorkspace();if(page==='emergency')loadEmergencyWorkspace().catch(err=>toast(err.message||'Falha ao abrir urgência','error'));if(page==='diagnostics')loadDiagnosticWorkspace().catch(err=>toast(err.message||'Falha ao carregar pedidos diagnósticos','error'));if(page==='moduleWorkspace'&&currentModuleCode==='pharmacy')loadPharmacyWorkspace().catch(err=>toast(err.message||'Falha ao abrir farmácia','error'));if(page==='moduleWorkspace'&&currentModuleCode==='nursing')loadNursingWorkspace().catch(err=>toast(err.message||'Falha ao abrir enfermagem','error'));if(page==='accounting')loadAccountingWorkspace().catch(err=>toast(err.message||'Sem acesso ao módulo de contabilidade','error'));if(page==='security'&&window.NOVA_SecurityModule)window.NOVA_SecurityModule.load().catch(err=>toast(err.message||'Falha ao consultar auditoria','error'));if(page==='platformAdmin')loadPlatformAdminWorkspace().catch(err=>toast(err.message||'Falha ao abrir administração SaaS','error'));window.scrollTo(0,0)}
  function bindPatientLiveSearch(id,searchFn){
  const input=$(id);if(!input||input.dataset.livePatientSearch==='1')return;
@@ -3669,7 +3671,7 @@ async function savePatientDemographics(e){e.preventDefault();const form=e.curren
 
 /* Bridge interno para módulos incrementais carregados depois da aplicação principal. */
 const __novaOriginalBindPage=bindPage;
-bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();if(window.NOVA_MaternityModule)window.NOVA_MaternityModule.bind();if(window.NOVA_PediatricsModule)window.NOVA_PediatricsModule.bind();if(window.NOVA_SecurityModule)window.NOVA_SecurityModule.bind();if(currentPage==='moduleWorkspace'&&['rehabilitation','home_care'].includes(currentModuleCode)&&window.NOVA_RehabHomeCareModule)window.NOVA_RehabHomeCareModule.bind(currentModuleCode);};
+bindPage=function(){__novaOriginalBindPage();if(window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.bind();if(window.NOVA_MaternityModule)window.NOVA_MaternityModule.bind();if(window.NOVA_PediatricsModule)window.NOVA_PediatricsModule.bind();if(window.NOVA_SecurityModule)window.NOVA_SecurityModule.bind();if(window.NOVA_AnalyticsModule)window.NOVA_AnalyticsModule.bind();if(currentPage==='moduleWorkspace'&&['rehabilitation','home_care'].includes(currentModuleCode)&&window.NOVA_RehabHomeCareModule)window.NOVA_RehabHomeCareModule.bind(currentModuleCode);};
 const __novaOriginalNavigate=navigate;
 navigate=function(page){__novaOriginalNavigate(page);if(page==='moduleWorkspace'&&currentModuleCode==='surgery'&&window.NOVA_SurgeryModule)window.NOVA_SurgeryModule.load().catch(err=>toast(err.message||'Falha ao abrir bloco operatório','error'));if(page==='moduleWorkspace'&&currentModuleCode==='maternity'&&window.NOVA_MaternityModule)window.NOVA_MaternityModule.load().catch(err=>toast(err.message||'Falha ao abrir maternidade','error'));if(page==='moduleWorkspace'&&currentModuleCode==='pediatrics'&&window.NOVA_PediatricsModule)window.NOVA_PediatricsModule.load().catch(err=>toast(err.message||'Falha ao abrir Pediatria e Neonatologia','error'));if(page==='moduleWorkspace'&&['rehabilitation','home_care'].includes(currentModuleCode)&&window.NOVA_RehabHomeCareModule)window.NOVA_RehabHomeCareModule.load(currentModuleCode).catch(err=>toast(err.message||'Falha ao abrir módulo assistencial','error'));};
 window.NOVA_ERP_API={get supabase(){return supabase;},get currentUser(){return currentUser;},org:()=>org(),$:id=>$(id),esc,toast,pageHead,stat};
@@ -3679,6 +3681,7 @@ window.NOVA_ERP_API={get supabase(){return supabase;},get currentUser(){return c
 <script src="./maternity-module.js"></script>
 <script src="./pediatrics-module.js"></script>
 <script src="./security-module.js"></script>
+<script src="./analytics-statistics-module.js"></script>
 <script src="./rehabilitation-home-care-module.js"></script>
 <script src="./maintenance-helpdesk-module.js"></script>
 </body>
