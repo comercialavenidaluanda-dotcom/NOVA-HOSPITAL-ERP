@@ -126,7 +126,7 @@ const serial=prompt('Número de série (opcional):','')||null;const location=pro
 const {data,error}=await A.supabase.rpc('api_register_received_procurement_asset',{p_organization_id:org(),p_order_item_id:item.id,p_asset_code:code,p_asset_name:name,p_category:category,p_department_id:null,p_location_label:location,p_serial_number:serial,p_barcode:null,p_warranty_end:null,p_invoice_reference:null});
 if(error)throw error;toast('Bem '+data.asset_code+' registado no património.');
 }
-\nasync function submitRequest(e){
+async function submitRequest(e){
 e.preventDefault();const b=e.submitter;if(b)b.disabled=true;
 try{
 const args={p_organization_id:org(),p_facility_id:val('prFacility'),p_department_id:val('prDepartment'),p_request_type:val('prType'),p_title:val('prTitle'),p_justification:val('prJustification'),p_priority:val('prPriority'),p_needed_by:val('prNeededBy')||null,p_currency_code:val('prCurrency'),p_item_description:val('prItem'),p_item_category:val('prCategory'),p_specification:val('prSpec')||null,p_quantity:Number(val('prQty')),p_unit_of_measure:val('prUnit')||'un',p_estimated_unit_cost:Number(val('prUnitCost')||0),p_cost_center:val('prCostCenter')||null,p_notes:val('prNotes')||null};
