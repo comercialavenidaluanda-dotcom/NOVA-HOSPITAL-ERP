@@ -180,6 +180,8 @@ CREATE TABLE IF NOT EXISTS hospital.procurement_order_items (
    REFERENCES hospital.fixed_assets(id,organization_id,facility_id) ON DELETE RESTRICT
 );
 
+ALTER TABLE hospital.procurement_order_items ADD CONSTRAINT procurement_order_items_id_org_facility_uk UNIQUE(id,organization_id,facility_id);
+
 CREATE TABLE IF NOT EXISTS hospital.procurement_receipts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL,
