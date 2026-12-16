@@ -2282,7 +2282,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const codes=new Set(services);
   const add=(...items)=>items.forEach(x=>codes.add(x));
   // Every healthcare provider receives the common institutional management layer.
-  add('finance','accounting','staff','security','maintenance_helpdesk');
+  add('finance','accounting','staff','security','maintenance','it_support');
   const activityMap={
    general_hospital:['outpatient','inpatient','emergency','surgery','maternity','pediatrics','laboratory','imaging','pharmacy','psychology','rehabilitation','home_care','nursing','diagnostics','intelligence'],
    primary_health_center:['outpatient','emergency','pediatrics','pharmacy','diagnostics'],
@@ -2346,6 +2346,8 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    insurance_management:['▧','Seguradoras e convenções','Acordos, tabelas, autorizações, facturação e reconciliação de contas de seguradoras.','Integração com facturação e finanças'],
    procurement:['▤','Compras e fornecedores','Requisições, fornecedores, propostas, encomendas e recepção de bens e serviços.','Aprovisionamento operacional'],
    inventory:['▥','Inventário e património','Cadastro patrimonial, afectações, garantias, estado de conservação e histórico dos bens.','Cadastro patrimonial operacional'],
+   maintenance:['⚙','Manutenção e infra-estruturas','Pedidos de intervenção, ordens de serviço, execução técnica e histórico.','Módulo em homologação'],
+   it_support:['⌘','Informática e Helpdesk','Pedidos de assistência, tickets, atribuição, comunicação e níveis de serviço.','Módulo em homologação'], 
    multi_facility_management:['▦','Gestão multiunidade','Consolidação de unidades, permissões, indicadores e transferências internas.','Configuração multiunidade preparada']
   };
   const catalogCodes=recommendedInstitutionModules();
