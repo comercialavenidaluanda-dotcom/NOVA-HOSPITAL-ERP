@@ -268,7 +268,7 @@ As interfaces devem respeitar os padrões visuais e de navegação já existente
 - Auditoria inicial do repositório: realizada.
 - Auditoria complementar de catálogo e estruturas Supabase: realizada em modo de leitura.
 - Especificação funcional/técnica preliminar: documentada e actualizada com evidência da base de dados.
-- Pesquisa de nomes de funções/views, triggers de equipamentos e inventário de buckets Storage: realizada; revisão integral de políticas Storage, contratos de API e navegação frontend: pendente.
+- Pesquisa de nomes de funções/views, triggers de equipamentos, inventário de buckets Storage e navegação/catálogo frontend: realizada; revisão integral de políticas Storage, contratos de API e fluxo de entitlements: pendente.
 - Modelo físico final e permissões confirmadas: pendentes.
 - Migrações, APIs e interfaces: não implementadas por este documento.
 - Deploy e homologação: não realizados.
