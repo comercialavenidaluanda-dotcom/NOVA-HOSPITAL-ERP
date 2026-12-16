@@ -321,14 +321,14 @@ CREATE POLICY maintenance_interventions_read ON hospital.maintenance_interventio
  FOR SELECT TO authenticated
  USING (core.has_org_permission(organization_id,'maintenance.read')
    AND EXISTS (SELECT 1 FROM hospital.maintenance_work_orders w
-      WHERE w.id=work_order_id AND w.organization_id=organization_id
+      WHERE w.id=work_order_id AND w.organization_id=hospital.maintenance_interventions.organization_id
         AND core.has_facility_department_access(w.organization_id,w.facility_id,w.department_id)));
 CREATE POLICY maintenance_interventions_create ON hospital.maintenance_interventions
  FOR INSERT TO authenticated
  WITH CHECK (performed_by=auth.uid()
    AND core.has_org_permission(organization_id,'maintenance.work_order.execute')
    AND EXISTS (SELECT 1 FROM hospital.maintenance_work_orders w
-      WHERE w.id=work_order_id AND w.organization_id=organization_id
+      WHERE w.id=work_order_id AND w.organization_id=hospital.maintenance_interventions.organization_id
         AND core.has_facility_department_access(w.organization_id,w.facility_id,w.department_id)));
 
 CREATE POLICY maintenance_events_read ON hospital.maintenance_events
