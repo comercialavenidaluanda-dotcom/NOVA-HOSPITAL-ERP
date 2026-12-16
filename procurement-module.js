@@ -32,7 +32,7 @@ return A.pageHead('Aprovisionamento e Compras','Requisições internas, forneced
 '<div class="field"><label>NIF</label><input id="psTax" maxlength="40"></div><div class="field"><label>Contacto</label><input id="psContact" maxlength="120"></div>'+
 '<div class="field"><label>Telefone</label><input id="psPhone" maxlength="40"></div><div class="field"><label>Email</label><input id="psEmail" type="email" maxlength="180"></div>'+
 '<div class="field wide"><label>Observações</label><textarea id="psNotes" rows="2" maxlength="1500"></textarea></div></div><button class="btn btn-primary" type="submit">Guardar fornecedor</button></form></div>'+
-'<div class="panel"><h2>Cadastro de fornecedores</h2><div id="procSupplierList"><div class="empty">A carregar fornecedores…</div></div></div></section>';
+'<div class="panel"><h2>Cadastro de fornecedores</h2><div id="procSupplierList"><div class="empty">A carregar fornecedores…</div></div></div></section><div class="panel"><h2>Cotações e encomendas</h2><div class="grid"><div><h3>Cotações recebidas</h3><div id="procQuoteList"><div class="empty">A carregar…</div></div></div><div><h3>Encomendas</h3><div id="procOrderList"><div class="empty">A carregar…</div></div></div></div></div>';
 }
 function fillOptions(){
 $('prFacility').innerHTML='<option value="">Seleccione a unidade</option>'+state.facilities.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
@@ -62,7 +62,7 @@ pharmacy().from('suppliers').select('id,supplier_code,legal_name,tax_id,contact_
 ]);
 if(f.error)throw f.error;if(d.error)throw d.error;
 state.facilities=f.data||[];state.departments=d.data||[];
-state.requisitions=r.error?[]:(r.data||[]);state.suppliers=s.error?[]:(s.data||[]);state.quotes=q.error?[]:(q.data||[]).map(x=>({...x,supplier_name:x.supplier?.legal_name}));state.orders=o.error?[]:(o.data||[]);
+state.requisitions=r.error?[]:(r.data||[]);state.suppliers=s.error?[]:(s.data||[]);state.quotes=q.error?[]:(q.data||[]).map(x=>({...x,supplier_name:state.suppliers.find(s=>s.id===x.supplier_id)?.legal_name||'Fornecedor'}));state.orders=o.error?[]:(o.data||[]);
 fillOptions();renderLists();
 if(r.error)toast('Sem acesso à lista de requisições: '+r.error.message,'error');
 if(s.error)toast('Sem acesso ao cadastro de fornecedores: '+s.error.message,'error');
