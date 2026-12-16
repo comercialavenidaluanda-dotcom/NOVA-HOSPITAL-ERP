@@ -2354,9 +2354,9 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const selected=activeModuleFilter?catalogCodes.filter(x=>x===activeModuleFilter):catalogCodes;
   const items=selected.map(code=>({code,meta:labels[code]||['▦',code,'Área institucional configurada.','Configuração por validar']}));
   const title=institutionBlueprint?.institution_type==='hospital'?'Módulos do Hospital':'Módulos da Instituição';
-  const activeCount=items.filter(x=>!/(desenvolvimento|preparada|identificada|validar)/i.test(x.meta[3])).length;
+  const activeCount=items.filter(x=>!/(desenvolvimento|preparada|identificada|validar|homologação)/i.test(x.meta[3])).length;
   const cards=items.map(x=>{
-   const m=x.meta,ready=!/(desenvolvimento|preparada|identificada|validar)/i.test(m[3]);
+   const m=x.meta,ready=!/(desenvolvimento|preparada|identificada|validar|homologação)/i.test(m[3]);
    return '<article class="module-card module-card-v2"><div class="module-card-top"><div class="module-icon">'+m[0]+'</div><span class="module-state '+(ready?'is-ready':'is-progress')+'">'+(ready?'Disponível':'Preparado / em desenvolvimento')+'</span></div><h3>'+esc(m[1])+'</h3><p>'+esc(m[2])+'</p><div class="module-card-footer"><span class="module-detail">'+esc(m[3])+'</span><button type="button" class="btn '+(ready?'btn-primary':'btn-outline')+' module-open-btn" data-open-module="'+esc(x.code)+'" aria-label="Abrir '+esc(m[1])+'">Abrir módulo <span aria-hidden="true">→</span></button></div></article>';
   }).join('');
   const business=institutionBlueprint?.business_profile||{};
