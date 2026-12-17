@@ -159,6 +159,7 @@ BEGIN
  IF p_decision NOT IN ('approve','reject') THEN RAISE EXCEPTION 'Decisao invalida.' USING errcode='22023'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR v_count.status<>'submitted' THEN RAISE EXCEPTION 'Inventario nao esta submetido.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,v_count.facility_id,(SELECT department_id FROM hospital.general_stock_locations WHERE id=v_count.location_id AND organization_id=p_organization_id)) THEN RAISE EXCEPTION 'Inventario fora do ambito de acesso.' USING errcode='42501'; END IF;
  IF v_count.created_by=auth.uid() THEN RAISE EXCEPTION 'O autor do inventario nao pode aprovar o proprio inventario.' USING errcode='42501'; END IF;
  UPDATE hospital.general_stock_counts SET status=CASE WHEN p_decision='approve' THEN 'approved' ELSE 'rejected' END,
  reviewed_by=auth.uid(),reviewed_at=now(),review_notes=nullif(trim(p_review_notes),''),updated_at=now()
@@ -177,11 +178,15 @@ BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.approve') THEN RAISE EXCEPTION 'Sem permissao para aplicar ajustes.' USING errcode='42501'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR v_count.status<>'approved' THEN RAISE EXCEPTION 'Inventario tem de estar aprovado antes de aplicar ajustes.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,v_count.facility_id,(SELECT department_id FROM hospital.general_stock_locations WHERE id=v_count.location_id AND organization_id=p_organization_id)) THEN RAISE EXCEPTION 'Inventario fora do ambito de acesso.' USING errcode='42501'; END IF;
  IF v_count.reviewed_by=auth.uid() THEN RAISE EXCEPTION 'O revisor nao pode aplicar o proprio inventario.' USING errcode='42501'; END IF;
  FOR v_line IN SELECT * FROM hospital.general_stock_count_items WHERE count_id=p_count_id AND organization_id=p_organization_id ORDER BY lot_id FOR UPDATE LOOP
   SELECT * INTO v_lot FROM hospital.general_stock_lots WHERE id=v_line.lot_id AND organization_id=p_organization_id FOR UPDATE;
   IF NOT FOUND OR v_lot.location_id<>v_count.location_id OR v_lot.facility_id<>v_count.facility_id THEN
    RAISE EXCEPTION 'O lote mudou de armazem desde a abertura do inventario; reabra a contagem.' USING errcode='55000';
+  END IF;
+  IF v_lot.quantity_on_hand<>v_line.expected_quantity THEN
+   RAISE EXCEPTION 'O saldo do lote foi movimentado durante o inventario; cancele e refaca a contagem para evitar sobrescrever movimentos.' USING errcode='55000';
   END IF;
   v_delta:=v_line.counted_quantity-v_lot.quantity_on_hand;
   IF v_line.counted_quantity<v_lot.quantity_reserved+v_lot.quantity_quarantine THEN
@@ -222,7 +227,7 @@ BEGIN
    status=CASE WHEN status='quarantine' AND quantity_quarantine-p_quantity=0 THEN 'available' ELSE status END,updated_at=now() WHERE id=v_lot.id;
   v_type:='release_quarantine';
  ELSE
-  IF v_lot.status NOT IN ('available','quarantine') OR v_lot.quantity_on_hand-v_lot.quantity_reserved-v_lot.quantity_quarantine<p_quantity THEN
+  IF v_lot.status NOT IN ('available','quarantine','depleted') OR v_lot.quantity_on_hand-v_lot.quantity_reserved-v_lot.quantity_quarantine<p_quantity THEN
    RAISE EXCEPTION 'Quantidade indisponivel para quarentena.' USING errcode='55000';
   END IF;
   UPDATE hospital.general_stock_lots SET quantity_quarantine=quantity_quarantine+p_quantity,
