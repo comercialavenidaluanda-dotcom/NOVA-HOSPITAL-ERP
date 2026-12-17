@@ -39,6 +39,7 @@ if(S.patient){const p=S.patients.find(x=>x.id===S.patient.id);if(p)await select(
 function fillOptions(){
 if(!$('psyClinic'))return;
 $('psyClinic').innerHTML=S.clinics.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')||'<option value="">Sem clínica activa</option>';
+if(S.patient?.clinic_id&&S.clinics.some(x=>x.id===S.patient.clinic_id))$('psyClinic').value=S.patient.clinic_id;
 const c=cid();
 $('psyService').innerHTML=S.services.filter(x=>x.clinic_id===c).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+x.duration_minutes+' min</option>').join('')||'<option value="">Sem serviço activo</option>';
 $('psyProfessional').innerHTML=S.professionals.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.full_name)+' · '+esc(x.professional_type)+'</option>').join('')||'<option value="">Sem profissional activo</option>';
