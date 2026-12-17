@@ -30,6 +30,7 @@ function renderData(d){
  ].map(x=>A.stat(x[0],String(x[1]),'Dados institucionais')).join('');
  $('pbStatus').className='notice';
  $('pbStatus').textContent='Dados actualizados. '+(p.can_manage?'Gestão autorizada. ':'Consulta apenas. ')+(p.can_approve?'Aprovação orçamental autorizada. ':'Aprovação não atribuída a esta conta.');
+ const form=$('pbCommitmentForm');if(form)form.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=!p.can_manage;});
  const programs=arr(d.programs),apps=arr(d.appropriations);
  table('pbPrograms',['Ano','Código','Programa','Classificação funcional','Centro de custo','Estado'],programs.map(x=>'<tr><td>'+esc(x.fiscal_year)+'</td><td>'+esc(x.program_code)+'</td><td>'+esc(x.program_name)+'</td><td>'+esc(x.functional_classification||'—')+'</td><td>'+esc(x.cost_center_code||'—')+'</td><td>'+esc(x.status)+'</td></tr>'),'Não existem programas registados.');
  table('pbAppropriations',['Rubrica','Descrição','Programa','Dotação revista','Reservado','Comprometido','Liquidado','Pago','Saldo disponível','Estado'],apps.map(x=>'<tr><td>'+esc(x.appropriation_code)+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.program_name||x.program_code||'—')+'</td><td>'+fmt(x.initial_amount+x.revised_amount)+'</td><td>'+fmt(x.reserved_amount)+'</td><td>'+fmt(x.committed_amount)+'</td><td>'+fmt(x.liquidated_amount)+'</td><td>'+fmt(x.paid_amount)+'</td><td>'+fmt(x.available_after_commitments??x.available_to_reserve)+'</td><td>'+esc(x.status)+'</td></tr>'),'Não existem dotações registadas.');
