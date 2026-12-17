@@ -142,6 +142,10 @@ BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.manage') THEN RAISE EXCEPTION 'Sem permissao para submeter inventario.' USING errcode='42501'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR v_count.status<>'draft' THEN RAISE EXCEPTION 'Inventario nao esta em rascunho.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,v_count.facility_id,
+  (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_count.location_id AND organization_id=p_organization_id)) THEN
+  RAISE EXCEPTION 'Inventario fora do ambito de acesso.' USING errcode='42501';
+ END IF;
  IF EXISTS(SELECT 1 FROM hospital.general_stock_count_items WHERE count_id=p_count_id AND organization_id=p_organization_id AND counted_quantity IS NULL) THEN
   RAISE EXCEPTION 'Todas as linhas devem ser contadas antes da submissao.' USING errcode='22023';
  END IF;
@@ -228,6 +232,11 @@ BEGIN
    (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_move.location_id AND organization_id=p_organization_id)) THEN
    RAISE EXCEPTION 'Operacao fora do ambito de acesso.' USING errcode='42501';
   END IF;
+  IF v_move.lot_id<>p_lot_id
+  OR v_move.movement_type<>CASE WHEN p_release THEN 'release_quarantine' ELSE 'quarantine' END
+  OR abs(v_move.quantity_delta)<>p_quantity THEN
+   RAISE EXCEPTION 'A chave de idempotencia ja foi usada com parametros diferentes.' USING errcode='22023';
+  END IF;
   RETURN jsonb_build_object('movement_id',v_move.id,'status','already_processed');
  END IF;
  SELECT * INTO v_lot FROM hospital.general_stock_lots WHERE id=p_lot_id AND organization_id=p_organization_id FOR UPDATE;
@@ -255,12 +264,7 @@ BEGIN
  VALUES(p_organization_id,v_lot.facility_id,v_lot.item_id,v_lot.id,v_lot.location_id,v_type,
   CASE WHEN p_release THEN p_quantity ELSE -p_quantity END,v_lot.unit_cost,'quarantine',v_lot.id,p_idempotency_key,trim(p_reason))
  RETURNING * INTO v_move;
- RETURN jsonb_build_object('movement_id',v_move.id,'movement_type',v_type,'quantity',p_quantity);
-END $$;
-REVOKE ALL ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) FROM public,anon;
-GRANT EXECUTE ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) TO authenticated;
-
-CREATE OR REPLACE FUNCTION public.api_general_stock_return(
+ RETURN jsonb_build_object('movement_id',v_moveCREATE OR REPLACE FUNCTION public.api_general_stock_return(
  p_organization_id uuid,p_lot_id uuid,p_source_movement_id uuid,p_quantity numeric,p_reason text,p_idempotency_key text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_issue hospital.general_stock_movements%rowtype;
@@ -278,6 +282,10 @@ BEGIN
   IF NOT core.has_facility_department_access(p_organization_id,v_move.facility_id,
    (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_move.location_id AND organization_id=p_organization_id)) THEN
    RAISE EXCEPTION 'Operacao fora do ambito de acesso.' USING errcode='42501';
+  END IF;
+  IF v_move.movement_type<>'return' OR v_move.lot_id<>p_lot_id
+  OR v_move.source_id<>p_source_movement_id OR v_move.quantity_delta<>p_quantity THEN
+   RAISE EXCEPTION 'A chave de idempotencia ja foi usada com parametros diferentes.' USING errcode='22023';
   END IF;
   RETURN jsonb_build_object('movement_id',v_move.id,'status','already_processed');
  END IF;
