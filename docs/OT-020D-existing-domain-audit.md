@@ -40,6 +40,11 @@ O frontend carrega a área contabilística através de `api_accounting_workspace
 
 **Ainda por auditar:** modelo de fornecedores/facturas, contas a pagar, documentos de fornecedor, RPC de pré-validação e workflow de lançamento de aquisição, deduplicação por documento/recepção e permissões.
 
+## Contrato de classificação de destino confirmado
+A migração OT-020A define `procurement_order_items.destination_domain` com os valores `general_stock`, `pharmacy`, `diagnostics`, `asset` e `service`. A interface de classificação e a fila de reconciliação também usam `service`. A especificação funcional deve manter `service` como valor canónico; `service_expense` não é aceite pela constraint actual.
+
+A recepção implementada em OT-020A é exclusivamente para `general_stock`. A existência de valores de destino para Farmácia, Diagnóstico, Património e Serviço não implica que os respectivos adaptadores de recepção já existam.
+
 ## Riscos identificados
 1. A classificação de destino já existe na interface, mas o caminho de recepção confirmado no módulo OT-020 está limitado ao Armazém Geral.
 2. O fluxo visível de Diagnóstico separa criação de lote e movimento; é necessário garantir atomicidade antes de integrar recepções externas.
