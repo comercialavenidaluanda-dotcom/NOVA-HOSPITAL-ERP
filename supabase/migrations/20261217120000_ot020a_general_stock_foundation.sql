@@ -127,6 +127,9 @@ CREATE TABLE IF NOT EXISTS hospital.general_stock_movements (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS general_stock_movements_idempotency_uk
  ON hospital.general_stock_movements(organization_id,idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS general_stock_movements_receipt_line_uk
+ ON hospital.general_stock_movements(organization_id,source_line_id)
+ WHERE source_type='procurement_receipt_item' AND source_line_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS general_stock_movements_item_date_idx
  ON hospital.general_stock_movements(organization_id,item_id,occurred_at DESC);
 
@@ -194,7 +197,7 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_classify_procurement_order_i
 DECLARE oi hospital.procurement_order_items%rowtype; o hospital.procurement_orders%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'procurement.order.manage') THEN RAISE EXCEPTION 'Sem permissao para classificar a linha de compra.' USING errcode='42501'; END IF;
- IF p_destination_domain NOT IN ('general_stock','pharmacy','diagnostics','asset','service') THEN RAISE EXCEPTION 'Destino de recepcao invalido.' USING errcode='22023'; END IF;
+ IF p_destination_domain IS NULL OR p_destination_domain NOT IN ('general_stock','pharmacy','diagnostics','asset','service') THEN RAISE EXCEPTION 'Destino de recepcao invalido.' USING errcode='22023'; END IF;
  SELECT * INTO oi FROM hospital.procurement_order_items WHERE id=p_order_item_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Linha de encomenda nao encontrada.' USING errcode='P0002'; END IF;
  SELECT * INTO o FROM hospital.procurement_orders WHERE id=oi.order_id AND organization_id=p_organization_id;
@@ -278,6 +281,7 @@ DECLARE v hospital.general_stock_items%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.catalog.manage') THEN RAISE EXCEPTION 'Sem permissao para gerir o catalogo.' USING errcode='42501'; END IF;
  IF nullif(trim(p_sku),'') IS NULL OR nullif(trim(p_item_name),'') IS NULL OR nullif(trim(p_unit_of_measure),'') IS NULL THEN RAISE EXCEPTION 'SKU, designacao e unidade sao obrigatorios.' USING errcode='22023'; END IF;
+ IF p_tracks_expiry AND NOT p_tracks_lot THEN RAISE EXCEPTION 'O controlo de validade exige controlo de lote.' USING errcode='22023'; END IF;
  IF p_item_type NOT IN ('consumable','office','it_consumable','cleaning','linen','maintenance_part','other') THEN RAISE EXCEPTION 'Tipo de artigo invalido.' USING errcode='22023'; END IF;
  INSERT INTO hospital.general_stock_items(organization_id,category_id,sku,barcode,item_name,description,manufacturer,unit_of_measure,item_type,tracks_lot,tracks_expiry,minimum_stock,reorder_quantity,created_by)
  VALUES(p_organization_id,p_category_id,trim(p_sku),nullif(trim(p_barcode),''),trim(p_item_name),p_description,p_manufacturer,trim(p_unit_of_measure),p_item_type,p_tracks_lot,p_tracks_expiry,greatest(coalesce(p_minimum_stock,0),0),greatest(coalesce(p_reorder_quantity,0),0),auth.uid())
