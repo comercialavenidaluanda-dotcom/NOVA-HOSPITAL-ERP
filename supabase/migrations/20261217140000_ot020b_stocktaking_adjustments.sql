@@ -264,6 +264,12 @@ BEGIN
  VALUES(p_organization_id,v_lot.facility_id,v_lot.item_id,v_lot.id,v_lot.location_id,v_type,
   CASE WHEN p_release THEN p_quantity ELSE -p_quantity END,v_lot.unit_cost,'quarantine',v_lot.id,p_idempotency_key,trim(p_reason))
  RETURNING * INTO v_move;
+ RETURN jsonb_build_object('movement_id',v_move.id,'movement_type',v_type,'quantity',p_quantity);
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) TO authenticated;
+
+
  RETURN jsonb_build_object('movement_id',v_moveCREATE OR REPLACE FUNCTION public.api_general_stock_return(
  p_organization_id uuid,p_lot_id uuid,p_source_movement_id uuid,p_quantity numeric,p_reason text,p_idempotency_key text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
