@@ -193,7 +193,7 @@ ALTER TABLE hospital.procurement_order_items
 CREATE OR REPLACE FUNCTION public.api_general_stock_classify_procurement_order_item(
  p_organization_id uuid,p_order_item_id uuid,p_destination_domain text,
  p_general_stock_item_id uuid DEFAULT NULL,p_general_stock_location_id uuid DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE oi hospital.procurement_order_items%rowtype; o hospital.procurement_orders%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'procurement.order.manage') THEN RAISE EXCEPTION 'Sem permissao para classificar a linha de compra.' USING errcode='42501'; END IF;
@@ -210,7 +210,7 @@ BEGIN
  END IF;
  UPDATE hospital.procurement_order_items SET destination_domain=p_destination_domain,general_stock_item_id=p_general_stock_item_id,general_stock_location_id=p_general_stock_location_id WHERE id=oi.id;
  RETURN jsonb_build_object('order_item_id',oi.id,'destination_domain',p_destination_domain);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) FROM public,anon;
 GRANT EXECUTE ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) TO authenticated;
 
@@ -313,7 +313,7 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_receive_procurement_receipt(
  p_organization_id uuid,p_receipt_item_id uuid,p_destination_location_id uuid,
  p_lot_number text DEFAULT NULL,p_expiry_date date DEFAULT NULL,p_unit_cost numeric DEFAULT 0,
  p_idempotency_key text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE ri hospital.procurement_receipt_items%rowtype; r hospital.procurement_receipts%rowtype; o hospital.procurement_orders%rowtype;
  oi hospital.procurement_order_items%rowtype; l hospital.general_stock_locations%rowtype;
  item_id uuid; lot_id uuid; qty numeric; v_tracks_lot boolean; v_tracks_expiry boolean;
@@ -352,7 +352,7 @@ GRANT EXECUTE ON FUNCTION public.api_general_stock_receive_procurement_receipt(u
 CREATE OR REPLACE FUNCTION public.api_general_stock_issue(
  p_organization_id uuid,p_lot_id uuid,p_quantity numeric,p_reason text,
  p_requisition_item_id uuid DEFAULT NULL,p_idempotency_key text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE l hospital.general_stock_lots%rowtype; m hospital.general_stock_movements%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.issue.manage') THEN RAISE EXCEPTION 'Sem permissao para saida de stock.' USING errcode='42501'; END IF;
