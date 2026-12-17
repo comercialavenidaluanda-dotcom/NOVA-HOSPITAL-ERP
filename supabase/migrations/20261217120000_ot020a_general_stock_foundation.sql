@@ -171,6 +171,46 @@ CREATE TABLE IF NOT EXISTS hospital.general_stock_requisition_items (
   REFERENCES hospital.general_stock_items(id,organization_id) ON DELETE RESTRICT
 );
 
+ALTER TABLE hospital.procurement_order_items
+ ADD COLUMN IF NOT EXISTS destination_domain text NOT NULL DEFAULT 'service',
+ ADD COLUMN IF NOT EXISTS general_stock_item_id uuid,
+ ADD COLUMN IF NOT EXISTS general_stock_location_id uuid;
+ALTER TABLE hospital.procurement_order_items
+ ADD CONSTRAINT procurement_order_items_destination_domain_ck
+ CHECK(destination_domain IN ('general_stock','pharmacy','diagnostics','asset','service'));
+ALTER TABLE hospital.procurement_order_items
+ ADD CONSTRAINT procurement_order_items_general_stock_item_fk
+ FOREIGN KEY(general_stock_item_id,organization_id)
+ REFERENCES hospital.general_stock_items(id,organization_id) ON DELETE RESTRICT;
+ALTER TABLE hospital.procurement_order_items
+ ADD CONSTRAINT procurement_order_items_general_stock_location_fk
+ FOREIGN KEY(general_stock_location_id,organization_id,facility_id)
+ REFERENCES hospital.general_stock_locations(id,organization_id,facility_id) ON DELETE RESTRICT;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_classify_procurement_order_item(
+ p_organization_id uuid,p_order_item_id uuid,p_destination_domain text,
+ p_general_stock_item_id uuid DEFAULT NULL,p_general_stock_location_id uuid DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $
+DECLARE oi hospital.procurement_order_items%rowtype; o hospital.procurement_orders%rowtype;
+BEGIN
+ IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'procurement.order.manage') THEN RAISE EXCEPTION 'Sem permissao para classificar a linha de compra.' USING errcode='42501'; END IF;
+ IF p_destination_domain NOT IN ('general_stock','pharmacy','diagnostics','asset','service') THEN RAISE EXCEPTION 'Destino de recepcao invalido.' USING errcode='22023'; END IF;
+ SELECT * INTO oi FROM hospital.procurement_order_items WHERE id=p_order_item_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Linha de encomenda nao encontrada.' USING errcode='P0002'; END IF;
+ SELECT * INTO o FROM hospital.procurement_orders WHERE id=oi.order_id AND organization_id=p_organization_id;
+ IF o.status IN ('partially_received','received') OR oi.quantity_received>0 THEN RAISE EXCEPTION 'Nao e possivel alterar o destino depois de iniciada a recepcao.' USING errcode='55000'; END IF;
+ IF p_destination_domain='general_stock' THEN
+  IF p_general_stock_item_id IS NULL OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_items WHERE id=p_general_stock_item_id AND organization_id=p_organization_id AND is_active) THEN RAISE EXCEPTION 'Seleccione um artigo activo do Armazem Geral.' USING errcode='22023'; END IF;
+  IF p_general_stock_location_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_general_stock_location_id AND organization_id=p_organization_id AND facility_id=oi.facility_id AND is_active) THEN RAISE EXCEPTION 'Local de stock invalido.' USING errcode='23503'; END IF;
+ ELSIF p_general_stock_item_id IS NOT NULL OR p_general_stock_location_id IS NOT NULL THEN
+  RAISE EXCEPTION 'Artigo/local de stock geral so podem ser definidos para o destino general_stock.' USING errcode='22023';
+ END IF;
+ UPDATE hospital.procurement_order_items SET destination_domain=p_destination_domain,general_stock_item_id=p_general_stock_item_id,general_stock_location_id=p_general_stock_location_id WHERE id=oi.id;
+ RETURN jsonb_build_object('order_item_id',oi.id,'destination_domain',p_destination_domain);
+END $;
+REVOKE ALL ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) TO authenticated;
+
 ALTER TABLE hospital.general_stock_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hospital.general_stock_categories FORCE ROW LEVEL SECURITY;
 ALTER TABLE hospital.general_stock_items ENABLE ROW LEVEL SECURITY;
@@ -269,8 +309,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_receive_procurement_receipt(
  p_organization_id uuid,p_receipt_item_id uuid,p_destination_location_id uuid,
  p_lot_number text DEFAULT NULL,p_expiry_date date DEFAULT NULL,p_unit_cost numeric DEFAULT 0,
  p_idempotency_key text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
-DECLARE ri hospital.procurement_receipt_items%rowtype; r hospital.procurement_receipts%rowtype;
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $
+DECLARE ri hospital.procurement_receipt_items%rowtype; r hospital.procurement_receipts%rowtype; o hospital.procurement_orders%rowtype;
  oi hospital.procurement_order_items%rowtype; l hospital.general_stock_locations%rowtype;
  item_id uuid; lot_id uuid; qty numeric; v_tracks_lot boolean; v_tracks_expiry boolean;
 BEGIN
@@ -282,18 +322,21 @@ BEGIN
  IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND source_type='procurement_receipt_item' AND source_line_id=ri.id) THEN RAISE EXCEPTION 'Esta linha de recepcao ja foi integrada no Armazem Geral.' USING errcode='23505'; END IF;
  SELECT * INTO oi FROM hospital.procurement_order_items WHERE id=ri.order_item_id AND organization_id=p_organization_id;
  IF NOT FOUND THEN RAISE EXCEPTION 'Linha da encomenda nao encontrada.' USING errcode='23503'; END IF;
+ IF oi.destination_domain<>'general_stock' OR oi.general_stock_item_id IS NULL THEN RAISE EXCEPTION 'A linha da compra nao esta classificada para o Armazem Geral.' USING errcode='22023'; END IF;
+ SELECT * INTO o FROM hospital.procurement_orders WHERE id=oi.order_id AND organization_id=p_organization_id;
  SELECT * INTO l FROM hospital.general_stock_locations WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=ri.facility_id AND is_active FOR UPDATE;
  IF NOT FOUND OR NOT core.has_facility_department_access(p_organization_id,l.facility_id,l.department_id) THEN RAISE EXCEPTION 'Armazem de destino invalido ou sem acesso.' USING errcode='42501'; END IF;
  -- A associacao da linha da encomenda ao SKU geral e feita por uma referencia validada na recepcao; nao inferir pelo texto livre.
- SELECT (metadata->>'general_stock_item_id')::uuid INTO item_id FROM hospital.procurement_order_items WHERE id=oi.id AND organization_id=p_organization_id;
+ item_id:=oi.general_stock_item_id;
  IF item_id IS NULL OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_items WHERE id=item_id AND organization_id=p_organization_id) THEN RAISE EXCEPTION 'A linha de compra ainda nao esta associada a um artigo do Armazem Geral.' USING errcode='22023'; END IF;
+ IF oi.general_stock_location_id IS NOT NULL AND oi.general_stock_location_id<>p_destination_location_id THEN RAISE EXCEPTION 'O local indicado difere do local aprovado na encomenda.' USING errcode='22023'; END IF;
  SELECT tracks_lot,tracks_expiry INTO v_tracks_lot,v_tracks_expiry FROM hospital.general_stock_items WHERE id=item_id AND organization_id=p_organization_id;
  IF v_tracks_lot AND nullif(trim(p_lot_number),'') IS NULL THEN RAISE EXCEPTION 'Numero de lote obrigatorio para este artigo.' USING errcode='22023'; END IF;
  IF v_tracks_expiry AND p_expiry_date IS NULL THEN RAISE EXCEPTION 'Validade obrigatoria para este artigo.' USING errcode='22023'; END IF;
  IF p_expiry_date IS NOT NULL AND p_expiry_date<current_date THEN RAISE EXCEPTION 'Nao e permitido receber um lote expirado.' USING errcode='22023'; END IF;
  qty:=ri.quantity_received;
  INSERT INTO hospital.general_stock_lots(organization_id,facility_id,item_id,location_id,lot_number,expiry_date,quantity_on_hand,unit_cost,currency_code,status)
- VALUES(p_organization_id,ri.facility_id,item_id,l.id,nullif(trim(p_lot_number),''),p_expiry_date,qty,greatest(coalesce(p_unit_cost,0),0),oi.currency_code,'available')
+ VALUES(p_organization_id,ri.facility_id,item_id,l.id,nullif(trim(p_lot_number),''),p_expiry_date,qty,greatest(coalesce(p_unit_cost,0),0),o.currency_code,'available')
  RETURNING id INTO lot_id;
  INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,source_line_id,idempotency_key,reason)
  VALUES(p_organization_id,ri.facility_id,item_id,lot_id,l.id,'receipt',qty,greatest(coalesce(p_unit_cost,0),0),'procurement_receipt',r.id,ri.id,coalesce(p_idempotency_key,'receipt:'||ri.id::text),'Recepcao de compra confirmada.');
@@ -305,7 +348,7 @@ GRANT EXECUTE ON FUNCTION public.api_general_stock_receive_procurement_receipt(u
 CREATE OR REPLACE FUNCTION public.api_general_stock_issue(
  p_organization_id uuid,p_lot_id uuid,p_quantity numeric,p_reason text,
  p_requisition_item_id uuid DEFAULT NULL,p_idempotency_key text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $
 DECLARE l hospital.general_stock_lots%rowtype; m hospital.general_stock_movements%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.issue.manage') THEN RAISE EXCEPTION 'Sem permissao para saida de stock.' USING errcode='42501'; END IF;
