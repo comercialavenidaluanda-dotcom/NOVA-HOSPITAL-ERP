@@ -1,6 +1,6 @@
 BEGIN;
 
-INSERT INTO core.permissions(permission_code,permission_group,description)
+INSERT INTO core.permissions(permission_code,domain,description)
 VALUES
  ('inventory.general.count.manage','inventory','Criar e registar contagens fisicas do Armazem Geral.'),
  ('inventory.general.count.approve','inventory','Rever e aprovar contagens fisicas e ajustes do Armazem Geral.'),
