@@ -20,7 +20,7 @@ Fechar o percurso da linha de compra até ao destino operacional correcto, com r
 - `pharmacy`: medicamentos e produtos farmacêuticos; encaminhar para o fluxo e inventário farmacêutico existentes. Nunca criar cópia em `general_stock`.
 - `diagnostics`: reagentes, consumíveis e materiais de laboratório/imagiologia; encaminhar para o inventário próprio existente. Nunca criar cópia em stock geral.
 - `asset`: equipamento e bens duradouros; criar ou actualizar o registo patrimonial através do fluxo existente, com número de inventário, série, localização, responsável, garantia e documento de aquisição quando esses campos/contratos já existirem.
-- `service_expense`: serviços e despesas sem stock nem activo; encaminhar para o circuito financeiro/contabilístico existente.
+- `service`: serviços e despesas sem stock nem activo; encaminhar para o circuito financeiro/contabilístico existente. Este é o valor canónico confirmado pela constraint `procurement_order_items_destination_domain_ck` da migração OT-020A; não usar `service_expense`.
 - Destino não classificado: bloquear a recepção e exigir classificação explícita. Não inferir automaticamente o destino apenas pelo texto da descrição.
 
 ## Fluxo funcional
