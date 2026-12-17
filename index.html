@@ -2411,6 +2411,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   const st=$('pharmacyStockList');if(st){const rows=(lots.data||[]).map(x=>({...x,med:medMap.get(x.medication_id),loc:locMap.get(x.stock_location_id)})).filter(x=>x.med);st.innerHTML=rows.length?'<div class="table-wrap"><table><thead><tr><th>Medicamento</th><th>Local</th><th>Lote</th><th>Validade</th><th>Disponível</th><th>Estado</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.med.generic_name)+' · '+esc(x.med.strength)+'</td><td>'+esc(x.loc?.location_name||'—')+'</td><td>'+esc(x.lot_number)+'</td><td>'+esc(x.expiry_date)+'</td><td>'+Number(x.quantity_available).toLocaleString('pt-AO')+' '+esc(x.med.unit_of_measure)+'</td><td>'+esc(x.status)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Sem lotes ou saldos registados.</div>'}
  }
  function renderPharmacyMedicationCatalog(rows){
+  window.pharmacyCatalogRows=rows||[];
   const search=$('pharmacyCatalogSearch'),filter=$('pharmacyCatalogFilter'),host=$('pharmacyMedicationList'),count=$('pharmacyCatalogCount');
   if(!host)return;
   const q=(search?.value||'').trim().toLocaleLowerCase('pt-PT'),mode=filter?.value||'all';
@@ -2425,13 +2426,14 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   }).sort((a,b)=>String(a.generic_name||'').localeCompare(String(b.generic_name||''),'pt'));
   if(count)count.textContent=visible.length+' de '+(rows||[]).length+' medicamento(s)';
   host.innerHTML=visible.length?'<div class="table-wrap"><table><thead><tr><th>Código</th><th>Denominação comum internacional</th><th>Nome comercial</th><th>Forma / dosagem</th><th>Via</th><th>ATC</th><th>Código de barras</th><th>Controlos</th><th>Stock mínimo</th><th>Estado</th></tr></thead><tbody>'+visible.map(x=>'<tr><td>'+esc(x.medication_code||'—')+'</td><td><b>'+esc(x.generic_name||'—')+'</b></td><td>'+esc(x.brand_name||'—')+'</td><td>'+esc(x.pharmaceutical_form||'—')+' · '+esc(x.strength||'—')+'</td><td>'+esc(x.administration_route||'—')+'</td><td>'+esc(x.atc_code||'—')+'</td><td>'+esc(x.barcode_value||'—')+'</td><td>'+(x.requires_prescription?'<span>Prescrição</span>':'<span>Sem exigência indicada</span>')+(x.is_controlled?'<div class="small">Controlo especial</div>':'')+(x.is_high_alert?'<div class="small">Alto risco</div>':'')+'</td><td>'+Number(x.minimum_stock||0).toLocaleString('pt-AO')+' '+esc(x.unit_of_measure||'')+'</td><td>'+(x.active?'Activo':'Inactivo')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Não foram encontrados medicamentos com estes critérios.</div>';
-  if(search&&!search.dataset.bound){search.addEventListener('input',()=>renderPharmacyMedicationCatalog(rows));search.dataset.bound='1';}
-  if(filter&&!filter.dataset.bound){filter.addEventListener('change',()=>renderPharmacyMedicationCatalog(rows));filter.dataset.bound='1';}
+  if(search&&!search.dataset.bound){search.addEventListener('input',()=>renderPharmacyMedicationCatalog(window.pharmacyCatalogRows||[]));search.dataset.bound='1';}
+  if(filter&&!filter.dataset.bound){filter.addEventListener('change',()=>renderPharmacyMedicationCatalog(window.pharmacyCatalogRows||[]));filter.dataset.bound='1';}
   const exportButton=$('pharmacyCatalogExport');
   if(exportButton&&!exportButton.dataset.bound){exportButton.addEventListener('click',()=>{
    const headers=['medication_code','generic_name','brand_name','pharmaceutical_form','strength','administration_route','atc_code','barcode_value','barcode_format','unit_of_measure','minimum_stock','reorder_quantity','requires_prescription','is_controlled','is_high_alert','active'];
-   const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-   const csv='\\uFEFF'+[headers.join(';'),...(rows||[]).map(x=>headers.map(k=>quote(x[k])).join(';'))].join('\\r\\n');
+   const source=window.pharmacyCatalogRows||[];
+   const quote=v=>{let value=String(v??'');if(/^[=+\\-@\\t\\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';};
+   const csv='\\uFEFF'+[headers.join(';'),...source.map(x=>headers.map(k=>quote(x[k])).join(';'))].join('\\r\\n');
    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
    a.href=url;a.download='nova-hospital-catalogo-medicamentos.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   });exportButton.dataset.bound='1';}
