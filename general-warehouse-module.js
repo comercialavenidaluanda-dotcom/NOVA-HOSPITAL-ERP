@@ -150,9 +150,11 @@ bindOnce('gwRefresh','click',()=>load().catch(e=>toast(e.message,'error')));
 bindOnce('gwStockReportPreview','click',()=>runWarehouseDocument('position',null,true));
 bindOnce('gwStockReportIssue','click',()=>runWarehouseDocument('position',null,false));
 for(const host of ['gwRequisitions','gwTransfers','gwCounts','gwMovements']){
- bindOnce(host,'click',async e=>{
+ const el=$(host);if(!el||el.dataset.docBound==='1')continue;el.dataset.docBound='1';
+ el.addEventListener('click',e=>{
   const b=e.target.closest('button[data-gw-doc-preview],button[data-gw-doc-issue]');if(!b)return;
-  await runWarehouseDocument(b.dataset.gwDocPreview||b.dataset.gwDocIssue,b.dataset.gwDocId,!!b.dataset.gwDocPreview);
+  runWarehouseDocument(b.dataset.gwDocPreview||b.dataset.gwDocIssue,b.dataset.gwDocId,!!b.dataset.gwDocPreview)
+   .catch(err=>toast(err?.message||'Falha na emissão documental','error'));
  });
 }
 bindOnce('gwCategoryForm','submit',async e=>{e.preventDefault();const {error}=await h().from('general_stock_categories').insert({organization_id:org(),category_code:val('gwCategoryCode'),category_name:val('gwCategoryName')});if(error)throw error;toast('Categoria criada.');e.target.reset();await load();});
