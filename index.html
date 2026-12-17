@@ -2344,7 +2344,8 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    public_procurement:['▤','Contratação e aprovisionamento público','Plano de compras, procedimentos, contratos, fornecedores e recepção de bens.','Configuração pública preparada · integração específica em desenvolvimento'],
    public_reporting:['▤','Execução orçamental e prestação de contas','Execução por rubrica, relatórios financeiros e prestação de contas à tutela.','Configuração pública preparada · relatórios específicos em desenvolvimento'],
    insurance_management:['▧','Seguradoras e convenções','Acordos, tabelas, autorizações, facturação e reconciliação de contas de seguradoras.','Integração com facturação e finanças'],
-   procurement:['▤','Compras e fornecedores','Requisições, fornecedores, propostas, encomendas e recepção de bens e serviços.','Aprovisionamento operacional'],\n    general_warehouse:['▥','Armazém Geral','Catálogo de materiais comuns, armazéns, stock, recepção de compras, requisições e saídas departamentais.','Novo módulo operacional em homologação'],
+   procurement:['▤','Compras e fornecedores','Requisições, fornecedores, propostas, encomendas e recepção de bens e serviços.','Aprovisionamento operacional'],
+    general_warehouse:['▥','Armazém Geral','Catálogo de materiais comuns, armazéns, stock, recepção de compras, requisições e saídas departamentais.','Novo módulo operacional em homologação'],
    inventory:['▥','Inventário e património','Cadastro patrimonial, afectações, garantias, estado de conservação e histórico dos bens.','Cadastro patrimonial operacional'],
    multi_facility_management:['▦','Gestão multiunidade','Consolidação de unidades, permissões, indicadores e transferências internas.','Configuração multiunidade preparada']
   };
@@ -2866,7 +2867,8 @@ async function receivePharmacyStock(e){
   try{await publicCall('api_record_nursing_assessment',{p_organization_id:org(),p_admission_id:admissionId,p_assessment:fields});$('nursingAssessmentForm').reset();toast('Avaliação de enfermagem registada.');await loadNursingWorkspace();}
   finally{if(btn)btn.disabled=false;}
  }
- function renderModuleWorkspace(){\n  if(currentModuleCode==='general_warehouse'&&window.NOVA_GeneralWarehouseModule)return window.NOVA_GeneralWarehouseModule.render();
+ function renderModuleWorkspace(){
+  if(currentModuleCode==='general_warehouse'&&window.NOVA_GeneralWarehouseModule)return window.NOVA_GeneralWarehouseModule.render();
   if(currentModuleCode==='procurement'&&window.NOVA_ProcurementModule)return window.NOVA_ProcurementModule.render();
   if(currentModuleCode==='inventory'&&window.NOVA_AssetModule)return window.NOVA_AssetModule.render();
   if(currentModuleCode==='maintenance_helpdesk'&&window.NOVA_MaintenanceHelpdeskModule)return window.NOVA_MaintenanceHelpdeskModule.render();
