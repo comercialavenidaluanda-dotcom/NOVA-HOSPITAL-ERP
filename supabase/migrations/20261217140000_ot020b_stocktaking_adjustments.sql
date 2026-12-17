@@ -210,12 +210,67 @@ REVOKE ALL ON FUNCTION public.api_general_stock_post_count(uuid,uuid) FROM publi
 GRANT EXECUTE ON FUNCTION public.api_general_stock_post_count(uuid,uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.api_general_stock_quarantine(
- p_organization_id uuid,p_lot_id uuid,p_quantity numeric,p_reason text,p_release boolean DEFAULT false
+ p_organization_id uuid,p_lot_id uuid,p_quantity numeric,p_reason text,p_release boolean,p_idempotency_key text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
-DECLARE v_lot hospital.general_stock_lots%rowtype; v_type text;
+DECLARE v_lot hospital.general_stock_lots%rowtype; v_type text; v_move hospital.general_stock_movements%rowtype;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.quarantine.manage') THEN RAISE EXCEPTION 'Sem permissao para gerir quarentena.' USING errcode='42501'; END IF;
- IF p_quantity IS NULL OR p_quantity<=0 OR length(trim(coalesce(p_reason,'')))<3 THEN RAISE EXCEPTION 'Quantidade e motivo obrigatorios.' USING errcode='22023'; END IF;
+ IF p_quantity IS NULL OR p_quantity<=0 OR length(trim(coalesce(p_reason,'')))<3 OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,120} FROM hospital.general_stock_lots WHERE id=p_lot_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND OR NOT core.has_facility_department_access(p_organization_id,v_lot.facility_id,
+  (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_lot.location_id AND organization_id=p_organization_id)) THEN
+  RAISE EXCEPTION 'Lote inexistente ou fora do ambito de acesso.' USING errcode='42501';
+ END IF;
+ IF p_release THEN
+  IF v_lot.quantity_quarantine<p_quantity THEN RAISE EXCEPTION 'Quantidade superior ao saldo em quarentena.' USING errcode='55000'; END IF;
+  UPDATE hospital.general_stock_lots SET quantity_quarantine=quantity_quarantine-p_quantity,
+   status=CASE WHEN status='quarantine' AND quantity_quarantine-p_quantity=0 THEN 'available' ELSE status END,updated_at=now() WHERE id=v_lot.id;
+  v_type:='release_quarantine';
+ ELSE
+  IF v_lot.status NOT IN ('available','quarantine','depleted') OR v_lot.quantity_on_hand-v_lot.quantity_reserved-v_lot.quantity_quarantine<p_quantity THEN
+   RAISE EXCEPTION 'Quantidade indisponivel para quarentena.' USING errcode='55000';
+  END IF;
+  UPDATE hospital.general_stock_lots SET quantity_quarantine=quantity_quarantine+p_quantity,
+   status=CASE WHEN quantity_quarantine+p_quantity=quantity_on_hand THEN 'quarantine' ELSE status END,updated_at=now() WHERE id=v_lot.id;
+  v_type:='quarantine';
+ END IF;
+ INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,reason)
+ VALUES(p_organization_id,v_lot.facility_id,v_lot.item_id,v_lot.id,v_lot.location_id,v_type,
+  CASE WHEN p_release THEN p_quantity ELSE -p_quantity END,v_lot.unit_cost,'quarantine',v_lot.id,p_idempotency_key,trim(p_reason));
+ RETURN jsonb_build_object('lot_id',v_lot.id,'movement_type',v_type,'quantity',p_quantity);
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_return(
+ p_organization_id uuid,p_lot_id uuid,p_quantity numeric,p_reason text,p_idempotency_key text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE v_lot hospital.general_stock_lots%rowtype; v_move hospital.general_stock_movements%rowtype;
+BEGIN
+ IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.return.manage') THEN RAISE EXCEPTION 'Sem permissao para devolucoes.' USING errcode='42501'; END IF;
+ IF p_quantity IS NULL OR p_quantity<=0 OR length(trim(coalesce(p_reason,'')))<3
+ OR p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,120}$' THEN RAISE EXCEPTION 'Quantidade, motivo ou chave de operacao invalidos.' USING errcode='22023'; END IF;
+ SELECT * INTO v_move FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key=p_idempotency_key;
+ IF FOUND THEN RETURN jsonb_build_object('movement_id',v_move.id,'status','already_processed'); END IF;
+ SELECT * INTO v_lot FROM hospital.general_stock_lots WHERE id=p_lot_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND OR v_lot.status NOT IN ('available','quarantine') OR NOT core.has_facility_department_access(p_organization_id,v_lot.facility_id,
+  (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_lot.location_id AND organization_id=p_organization_id)) THEN
+  RAISE EXCEPTION 'Lote inexistente ou fora do ambito de acesso.' USING errcode='42501';
+ END IF;
+ IF v_lot.expiry_date IS NOT NULL AND v_lot.expiry_date<current_date THEN RAISE EXCEPTION 'Nao e permitido devolver para stock disponivel um lote expirado.' USING errcode='55000'; END IF;
+ UPDATE hospital.general_stock_lots SET quantity_on_hand=quantity_on_hand+p_quantity,
+  status=CASE WHEN status='depleted' THEN 'available' ELSE status END,updated_at=now() WHERE id=v_lot.id;
+ INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,idempotency_key,reason)
+ VALUES(p_organization_id,v_lot.facility_id,v_lot.item_id,v_lot.id,v_lot.location_id,'return',p_quantity,v_lot.unit_cost,'manual_return',v_lot.id,p_idempotency_key,trim(p_reason))
+ RETURNING * INTO v_move;
+ RETURN jsonb_build_object('movement_id',v_move.id,'lot_id',v_lot.id,'quantity_returned',p_quantity,'status','returned');
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_return(uuid,uuid,numeric,text,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_return(uuid,uuid,numeric,text,text) TO authenticated;
+
+COMMIT;
+ THEN RAISE EXCEPTION 'Quantidade, motivo e chave de operacao obrigatorios.' USING errcode='22023'; END IF;
+ SELECT * INTO v_move FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key=p_idempotency_key;
+ IF FOUND THEN RETURN jsonb_build_object('movement_id',v_move.id,'status','already_processed'); END IF;
  SELECT * INTO v_lot FROM hospital.general_stock_lots WHERE id=p_lot_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR NOT core.has_facility_department_access(p_organization_id,v_lot.facility_id,
   (SELECT department_id FROM hospital.general_stock_locations WHERE id=v_lot.location_id AND organization_id=p_organization_id)) THEN
