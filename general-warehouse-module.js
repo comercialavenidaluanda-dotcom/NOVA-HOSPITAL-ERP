@@ -59,7 +59,7 @@ for(const item of state.items){const available=state.lots.filter(l=>l.item_id===
 for(const lot of state.lots){if(lot.expiry_date){const d=new Date(lot.expiry_date+'T00:00:00');if(d<=soon)alerts.push('<tr><td>'+esc(state.items.find(i=>i.id===lot.item_id)?.item_name||'Artigo')+' · '+esc(lot.lot_number||'Sem lote')+'</td><td>'+(d<today?'Expirado':'Validade até 60 dias')+'</td><td>'+esc(lot.expiry_date)+' · '+fmt(lot.quantity_on_hand)+'</td></tr>');}if(Number(lot.quantity_quarantine)>0)alerts.push('<tr><td>'+esc(state.items.find(i=>i.id===lot.item_id)?.item_name||'Artigo')+' · '+esc(lot.lot_number||'Sem lote')+'</td><td>Quarentena</td><td>'+fmt(lot.quantity_quarantine)+'</td></tr>');}
 table('gwStockAlerts',['Artigo / lote','Alerta','Detalhe'],alerts,'Sem alertas de stock mínimo, validade ou quarentena.');
 const lots=state.lots.map(l=>({...l,item:state.items.find(i=>i.id===l.item_id),location:state.locations.find(z=>z.id===l.location_id)}));
-table('gwStockList',['SKU','Artigo','Localização','Lote','Validade','Quantidade','Reservado','Disponível','Estado'],lots.map(x=>'<tr><td>'+esc(x.item?.sku||'—')+'</td><td>'+esc(x.item?.item_name||'—')+'</td><td>'+esc(x.location?.location_name||'—')+'</td><td>'+esc(x.lot_number||'—')+'</td><td>'+esc(x.expiry_date||'—')+'</td><td>'+fmt(x.quantity_on_hand)+'</td><td>'+fmt(x.quantity_reserved)+'</td><td>'+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</td><td>'+esc(x.status)+'</td></tr>'),'Sem saldo registado. O stock só aparece após recepção confirmada.');
+table('gwStockList',['SKU','Artigo','Localização','Lote','Validade','Quantidade','Reservado','Disponível','Estado','Acções'],lots.map(x=>'<tr><td>'+esc(x.item?.sku||'—')+'</td><td>'+esc(x.item?.item_name||'—')+'</td><td>'+esc(x.location?.location_name||'—')+'</td><td>'+esc(x.lot_number||'—')+'</td><td>'+esc(x.expiry_date||'—')+'</td><td>'+fmt(x.quantity_on_hand)+'</td><td>'+fmt(x.quantity_reserved)+'</td><td>'+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</td><td>'+esc(x.status)+'</td><td><button class="btn btn-outline" data-gw-quarantine="'+esc(x.id)+'">Quarentena</button> <button class="btn btn-outline" data-gw-release="'+esc(x.id)+'">Libertar</button> <button class="btn btn-outline" data-gw-return="'+esc(x.id)+'">Devolução</button></td></tr>'),'Sem saldo registado. O stock só aparece após recepção confirmada.');
 table('gwMovements',['Data','Artigo','Tipo','Quantidade','Motivo','Actor'],state.movements.slice(0,100).map(x=>'<tr><td>'+esc(new Date(x.occurred_at).toLocaleString('pt-AO'))+'</td><td>'+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'—')+'</td><td>'+esc(x.movement_type)+'</td><td>'+fmt(x.quantity_delta)+'</td><td>'+esc(x.reason||'—')+'</td><td>'+esc(x.actor_user_id||'—')+'</td></tr>'),'Ainda não existem movimentos.');
 }
 async function load(){
@@ -165,6 +165,23 @@ bindOnce('gwCounts','click',async e=>{
  else if(b.dataset.gwCountApprove||b.dataset.gwCountReject){const approve=!!b.dataset.gwCountApprove;const note=prompt('Observação da revisão (opcional):','');const {error}=await A.supabase.rpc('api_general_stock_review_count',{p_organization_id:org(),p_count_id:id,p_decision:approve?'approve':'reject',p_review_notes:note||null});if(error)throw error;toast(approve?'Inventário aprovado.':'Inventário rejeitado.');}
  else {if(!confirm('Aplicar os ajustes aprovados ao stock? Esta operação altera os saldos e cria movimentos de auditoria.'))return;const {error}=await A.supabase.rpc('api_general_stock_post_count',{p_organization_id:org(),p_count_id:id});if(error)throw error;toast('Ajustes aplicados e movimentos registados.');}
  await load();
+});
+
+
+bindOnce('gwStockList','click',async e=>{
+ const b=e.target.closest('button[data-gw-quarantine],button[data-gw-release],button[data-gw-return]');if(!b)return;
+ const lotId=b.dataset.gwQuarantine||b.dataset.gwRelease||b.dataset.gwReturn;
+ const lot=state.lots.find(x=>x.id===lotId);if(!lot)return;
+ const isReturn=!!b.dataset.gwReturn,release=!!b.dataset.gwRelease;
+ const max=isReturn?Number(lot.quantity_on_hand):release?Number(lot.quantity_quarantine):Number(lot.quantity_on_hand)-Number(lot.quantity_reserved)-Number(lot.quantity_quarantine);
+ const qty=Number(prompt('Quantidade (máximo '+fmt(max)+'):',String(max)));
+ if(!Number.isFinite(qty)||qty<=0||qty>max)throw new Error('Quantidade inválida.');
+ const reason=prompt('Motivo obrigatório:','');if(!reason||reason.trim().length<3)throw new Error('Indique um motivo com pelo menos 3 caracteres.');
+ let rpc,args;
+ if(isReturn){rpc='api_general_stock_return';args={p_organization_id:org(),p_lot_id:lot.id,p_quantity:qty,p_reason:reason.trim(),p_idempotency_key:'gw-return-'+crypto.randomUUID()};}
+ else {rpc='api_general_stock_quarantine';args={p_organization_id:org(),p_lot_id:lot.id,p_quantity:qty,p_reason:reason.trim(),p_release:release,p_idempotency_key:'gw-quarantine-'+crypto.randomUUID()};}
+ const {error}=await A.supabase.rpc(rpc,args);if(error)throw error;
+ toast(isReturn?'Devolução registada.':release?'Quantidade libertada da quarentena.':'Quantidade colocada em quarentena.');await load();
 });
 
 }
