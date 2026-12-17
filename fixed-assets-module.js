@@ -72,8 +72,7 @@ try{
 const cost=val('asCost'),life=val('asLife'),residual=val('asResidual');
 const payload={organization_id:org(),facility_id:val('asFacility'),department_id:val('asDepartment')||null,asset_code:val('asCode'),asset_name:val('asName'),category:val('asCategory'),subcategory:val('asSubcategory')||null,brand:val('asBrand')||null,model:val('asModel')||null,serial_number:val('asSerial')||null,barcode:val('asBarcode')||null,acquisition_date:val('asAcquired')||null,acquisition_cost:cost===''?null:Number(cost),currency_code:val('asCurrency'),supplier_name:val('asSupplier')||null,useful_life_months:life===''?null:Number(life),residual_value:residual===''?0:Number(residual),warranty_end:val('asWarranty')||null,asset_condition:val('asCondition'),location_label:val('asLocation')||null,description:val('asDescription')||null,created_by:A.currentUser.id};
 const {data,error}=await db().from('fixed_assets').insert(payload).select('id,asset_code,asset_name').single();if(error)throw error;
-const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:payload.facility_id,asset_id:data.id,event_type:'registered',new_value:{asset_code:data.asset_code,asset_name:data.asset_name},event_note:'Registo inicial do bem patrimonial.'});
-if(ev.error)toast('Bem guardado, mas o histórico inicial não foi registado: '+ev.error.message,'error');else toast('Bem patrimonial registado com sucesso.');
+ toast('Bem patrimonial registado com sucesso. O histórico foi registado automaticamente.');
 e.target.reset();$('asResidual').value='0';fillOptions();await load();await selectAsset(data.id);
 }catch(err){toast(err.message||'Não foi possível guardar o bem patrimonial. Verifique as permissões.','error');}finally{if(b)b.disabled=false;}
 }
@@ -106,8 +105,7 @@ e.preventDefault();const asset=state.selected,b=e.submitter;if(b)b.disabled=true
 try{
 const payload={organization_id:org(),facility_id:asset.facility_id,asset_id:id,department_id:asset.department_id,assigned_to_name:val('asAssignee'),assigned_to_user_id:val('asAssigneeId')||null,assignment_condition:val('asAssignCondition'),custody_terms:val('asCustodyTerms')||null,created_by:A.currentUser.id};
 const {data,error}=await db().from('fixed_asset_assignments').insert(payload).select('id').single();if(error)throw error;
-const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'assigned',new_value:{assigned_to_name:payload.assigned_to_name,assignment_id:data.id},event_note:'Bem afecto a responsável.'});
-if(ev.error)toast('Afectação guardada, mas o evento histórico falhou: '+ev.error.message,'error');else toast('Afectação registada.');
+ toast('Afectação registada e adicionada automaticamente ao histórico.');
 await selectAsset(id);
 }catch(err){toast(err.message||'Não foi possível registar a afectação.','error');}finally{if(b)b.disabled=false;}
 }
@@ -116,16 +114,14 @@ const asset=state.selected;const condition=prompt('Estado do bem na devolução 
 if(!['new','good','fair','poor','damaged'].includes(condition)){toast('Estado de devolução inválido.','error');return;}
 const {error}=await db().from('fixed_asset_assignments').update({returned_at:new Date().toISOString(),return_condition:condition}).eq('id',assignmentId).eq('organization_id',org());
 if(error){toast(error.message,'error');return;}
-const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'returned',new_value:{assignment_id:assignmentId,return_condition:condition},event_note:'Devolução de bem patrimonial.'});
-if(ev.error)toast('Devolução registada, mas o histórico não foi actualizado: '+ev.error.message,'error');else toast('Devolução registada.');
+ toast('Devolução registada e adicionada automaticamente ao histórico.');
 await selectAsset(id);
 }
 async function inventory(id){
 const asset=state.selected;
 const {error}=await db().from('fixed_assets').update({last_inventory_at:new Date().toISOString()}).eq('id',id).eq('organization_id',org());
 if(error){toast(error.message,'error');return;}
-const ev=await db().from('fixed_asset_events').insert({organization_id:org(),facility_id:asset.facility_id,asset_id:id,event_type:'inventoried',event_note:'Verificação física do bem registada.'});
-if(ev.error)toast('Inventário actualizado, mas o histórico não foi registado: '+ev.error.message,'error');else toast('Verificação física registada.');
+ toast('Verificação física registada e adicionada automaticamente ao histórico.');
 await load();await selectAsset(id);
 }
 
