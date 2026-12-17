@@ -2432,8 +2432,8 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
   if(exportButton&&!exportButton.dataset.bound){exportButton.addEventListener('click',()=>{
    const headers=['medication_code','generic_name','brand_name','pharmaceutical_form','strength','administration_route','atc_code','barcode_value','barcode_format','unit_of_measure','minimum_stock','reorder_quantity','requires_prescription','is_controlled','is_high_alert','active'];
    const source=window.pharmacyCatalogRows||[];
-   const quote=v=>{let value=String(v??'');if(/^[=+\\-@\\t\\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';};
-   const csv='\\uFEFF'+[headers.join(';'),...source.map(x=>headers.map(k=>quote(x[k])).join(';'))].join('\\r\\n');
+   const quote=v=>{let value=String(v??'');if(/^[=+\-@\t\r]/.test(value))value="'"+value;return '"'+value.replace(/"/g,'""')+'"';};
+   const csv='\uFEFF'+[headers.join(';'),...source.map(x=>headers.map(k=>quote(x[k])).join(';'))].join('\r\n');
    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
    a.href=url;a.download='nova-hospital-catalogo-medicamentos.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
   });exportButton.dataset.bound='1';}
