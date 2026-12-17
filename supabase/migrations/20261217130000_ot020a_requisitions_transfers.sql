@@ -188,6 +188,7 @@ BEGIN
  IF p_decision NOT IN ('approve','reject') THEN RAISE EXCEPTION 'Decisao invalida.' USING errcode='22023'; END IF;
  SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR t.status<>'submitted' THEN RAISE EXCEPTION 'Transferencia nao submetida.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
  IF p_decision='reject' THEN
   UPDATE hospital.general_stock_transfers SET status='rejected',approved_by=auth.uid(),approved_at=now(),updated_at=now() WHERE id=t.id;
   RETURN jsonb_build_object('transfer_id',t.id,'status','rejected');
@@ -216,11 +217,12 @@ BEGIN
   RAISE EXCEPTION 'Sem permissao para expedir transferencias.' USING errcode='42501';
  END IF;
  IF nullif(trim(p_idempotency_key),'') IS NULL THEN RAISE EXCEPTION 'Chave de idempotencia obrigatoria.' USING errcode='22023'; END IF;
- IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key=p_idempotency_key) THEN
+ IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
   RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
  END IF;
  SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR t.status<>'approved' THEN RAISE EXCEPTION 'Transferencia nao aprovada.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
  FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
   SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id FOR UPDATE;
   IF l.location_id<>t.source_location_id OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<i.quantity_approved THEN
@@ -247,11 +249,12 @@ BEGIN
   RAISE EXCEPTION 'Sem permissao para receber transferencias.' USING errcode='42501';
  END IF;
  IF nullif(trim(p_idempotency_key),'') IS NULL THEN RAISE EXCEPTION 'Chave de idempotencia obrigatoria.' USING errcode='22023'; END IF;
- IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key=p_idempotency_key) THEN
+ IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
   RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
  END IF;
  SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR t.status<>'dispatched' THEN RAISE EXCEPTION 'Transferencia nao expedida ou ja recebida.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
  FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
   SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id;
   INSERT INTO hospital.general_stock_lots(organization_id,facility_id,item_id,location_id,lot_number,expiry_date,quantity_on_hand,unit_cost,currency_code,status)
