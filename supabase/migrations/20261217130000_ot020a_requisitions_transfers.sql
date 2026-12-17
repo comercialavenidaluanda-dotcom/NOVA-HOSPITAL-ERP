@@ -217,7 +217,7 @@ BEGIN
   RAISE EXCEPTION 'Sem permissao para expedir transferencias.' USING errcode='42501';
  END IF;
  IF nullif(trim(p_idempotency_key),'') IS NULL THEN RAISE EXCEPTION 'Chave de idempotencia obrigatoria.' USING errcode='22023'; END IF;
- IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
+ IF p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,120} IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
   RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
  END IF;
  SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
@@ -256,7 +256,8 @@ BEGIN
  IF NOT FOUND OR t.status<>'dispatched' THEN RAISE EXCEPTION 'Transferencia nao expedida ou ja recebida.' USING errcode='55000'; END IF;
  IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
  FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
-  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id;
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Lote de origem nao encontrado durante a recepcao.' USING errcode='P0002'; END IF;
   INSERT INTO hospital.general_stock_lots(organization_id,facility_id,item_id,location_id,lot_number,expiry_date,quantity_on_hand,unit_cost,currency_code,status)
   VALUES(p_organization_id,t.facility_id,i.item_id,t.destination_location_id,l.lot_number,l.expiry_date,i.quantity_approved,i.unit_cost,l.currency_code,'available')
   RETURNING id INTO new_lot;
@@ -282,7 +283,7 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_transfer(
  p_organization_id uuid,p_facility_id uuid,p_transfer_number text,
  p_source_location_id uuid,p_destination_location_id uuid,p_reason text,p_lines jsonb
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
-SET search_path=pg_catalog,public,hospital,core AS $
+SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; x jsonb; l hospital.general_stock_lots%rowtype; qty numeric; n integer:=0;
 BEGIN
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
@@ -315,7 +316,183 @@ BEGIN
   n:=n+1;
  END LOOP;
  RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','draft','lines',n);
-END $;
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) TO authenticated;
+
+COMMIT;
+ THEN RAISE EXCEPTION 'Chave de idempotencia invalida.' USING errcode='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
+  RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
+ END IF;
+ SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND OR t.status<>'approved' THEN RAISE EXCEPTION 'Transferencia nao aprovada.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
+ FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id FOR UPDATE;
+  IF l.location_id<>t.source_location_id OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<i.quantity_approved THEN
+   RAISE EXCEPTION 'Saldo alterado; revalide a transferencia.' USING errcode='55000';
+  END IF;
+  UPDATE hospital.general_stock_lots SET quantity_on_hand=quantity_on_hand-i.quantity_approved,
+   status=CASE WHEN quantity_on_hand-i.quantity_approved=0 THEN 'depleted' ELSE status END,updated_at=now() WHERE id=l.id;
+  INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,source_line_id,idempotency_key,reason)
+  VALUES(p_organization_id,t.facility_id,i.item_id,l.id,t.source_location_id,'transfer_out',-i.quantity_approved,l.unit_cost,'general_stock_transfer',t.id,i.id,p_idempotency_key||':'||i.id::text,'Expedicao de transferencia.');
+ END LOOP;
+ UPDATE hospital.general_stock_transfers SET status='dispatched',dispatched_by=auth.uid(),dispatched_at=now(),updated_at=now() WHERE id=t.id;
+ RETURN jsonb_build_object('transfer_id',t.id,'status','dispatched');
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_dispatch_transfer(uuid,uuid,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_dispatch_transfer(uuid,uuid,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_receive_transfer(
+ p_organization_id uuid,p_transfer_id uuid,p_idempotency_key text
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE t hospital.general_stock_transfers%rowtype; i hospital.general_stock_transfer_items%rowtype; l hospital.general_stock_lots%rowtype; new_lot uuid;
+BEGIN
+ IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage') THEN
+  RAISE EXCEPTION 'Sem permissao para receber transferencias.' USING errcode='42501';
+ END IF;
+ IF nullif(trim(p_idempotency_key),'') IS NULL THEN RAISE EXCEPTION 'Chave de idempotencia obrigatoria.' USING errcode='22023'; END IF;
+ IF p_idempotency_key !~ '^[A-Za-z0-9._:-]{8,120} IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
+  RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
+ END IF;
+ SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND OR t.status<>'dispatched' THEN RAISE EXCEPTION 'Transferencia nao expedida ou ja recebida.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
+ FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id;
+  INSERT INTO hospital.general_stock_lots(organization_id,facility_id,item_id,location_id,lot_number,expiry_date,quantity_on_hand,unit_cost,currency_code,status)
+  VALUES(p_organization_id,t.facility_id,i.item_id,t.destination_location_id,l.lot_number,l.expiry_date,i.quantity_approved,i.unit_cost,l.currency_code,'available')
+  RETURNING id INTO new_lot;
+  UPDATE hospital.general_stock_transfer_items SET quantity_received=quantity_approved WHERE id=i.id;
+  INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,source_line_id,idempotency_key,reason)
+  VALUES(p_organization_id,t.facility_id,i.item_id,new_lot,t.destination_location_id,'transfer_in',i.quantity_approved,i.unit_cost,'general_stock_transfer',t.id,i.id,p_idempotency_key||':'||i.id::text,'Recepcao de transferencia.');
+ END LOOP;
+ UPDATE hospital.general_stock_transfers SET status='received',received_by=auth.uid(),received_at=now(),updated_at=now() WHERE id=t.id;
+ RETURN jsonb_build_object('transfer_id',t.id,'status','received');
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_receive_transfer(uuid,uuid,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_receive_transfer(uuid,uuid,text) TO authenticated;
+
+
+-- Lock transfer rows to RPC-only state transitions. Draft creation and line insertion
+-- are also performed atomically through the RPC below.
+DROP POLICY IF EXISTS general_stock_transfers_insert ON hospital.general_stock_transfers;
+DROP POLICY IF EXISTS general_stock_transfers_update ON hospital.general_stock_transfers;
+DROP POLICY IF EXISTS general_stock_transfer_items_manage ON hospital.general_stock_transfer_items;
+REVOKE INSERT,UPDATE,DELETE ON hospital.general_stock_transfers,hospital.general_stock_transfer_items FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_create_transfer(
+ p_organization_id uuid,p_facility_id uuid,p_transfer_number text,
+ p_source_location_id uuid,p_destination_location_id uuid,p_reason text,p_lines jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE t hospital.general_stock_transfers%rowtype; x jsonb; l hospital.general_stock_lots%rowtype; qty numeric; n integer:=0;
+BEGIN
+ IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
+ OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,NULL) THEN
+  RAISE EXCEPTION 'Sem permissao para criar transferencia nesta unidade.' USING errcode='42501';
+ END IF;
+ IF nullif(trim(p_transfer_number),'') IS NULL OR length(trim(coalesce(p_reason,'')))<3
+ OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0
+ OR p_source_location_id=p_destination_location_id THEN
+  RAISE EXCEPTION 'Dados da transferencia invalidos.' USING errcode='22023';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_source_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active)
+ OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active) THEN
+  RAISE EXCEPTION 'Armazem de origem ou destino invalido.' USING errcode='22023';
+ END IF;
+ INSERT INTO hospital.general_stock_transfers(organization_id,facility_id,transfer_number,source_location_id,destination_location_id,reason,requested_by)
+ VALUES(p_organization_id,p_facility_id,trim(p_transfer_number),p_source_location_id,p_destination_location_id,trim(p_reason),auth.uid())
+ RETURNING * INTO t;
+ FOR x IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=(x->>'lot_id')::uuid
+   AND organization_id=p_organization_id AND facility_id=p_facility_id FOR UPDATE;
+  qty:=(x->>'quantity')::numeric;
+  IF NOT FOUND OR l.location_id<>p_source_location_id OR l.status<>'available'
+   OR qty<=0 OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<qty
+   OR (l.expiry_date IS NOT NULL AND l.expiry_date<current_date) THEN
+   RAISE EXCEPTION 'Lote/quantidade invalido ou saldo insuficiente.' USING errcode='55000';
+  END IF;
+  INSERT INTO hospital.general_stock_transfer_items(organization_id,facility_id,transfer_id,source_lot_id,item_id,quantity_requested)
+  VALUES(p_organization_id,p_facility_id,t.id,l.id,l.item_id,qty);
+  n:=n+1;
+ END LOOP;
+ RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','draft','lines',n);
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) TO authenticated;
+
+COMMIT;
+ THEN RAISE EXCEPTION 'Chave de idempotencia invalida.' USING errcode='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM hospital.general_stock_movements WHERE organization_id=p_organization_id AND idempotency_key LIKE p_idempotency_key||':%') THEN
+  RETURN jsonb_build_object('transfer_id',p_transfer_id,'status','already_processed');
+ END IF;
+ SELECT * INTO t FROM hospital.general_stock_transfers WHERE id=p_transfer_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND OR t.status<>'dispatched' THEN RAISE EXCEPTION 'Transferencia nao expedida ou ja recebida.' USING errcode='55000'; END IF;
+ IF NOT core.has_facility_department_access(p_organization_id,t.facility_id,NULL) THEN RAISE EXCEPTION 'Sem acesso a unidade.' USING errcode='42501'; END IF;
+ FOR i IN SELECT * FROM hospital.general_stock_transfer_items WHERE transfer_id=t.id AND organization_id=p_organization_id FOR UPDATE LOOP
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=i.source_lot_id AND organization_id=p_organization_id;
+  INSERT INTO hospital.general_stock_lots(organization_id,facility_id,item_id,location_id,lot_number,expiry_date,quantity_on_hand,unit_cost,currency_code,status)
+  VALUES(p_organization_id,t.facility_id,i.item_id,t.destination_location_id,l.lot_number,l.expiry_date,i.quantity_approved,i.unit_cost,l.currency_code,'available')
+  RETURNING id INTO new_lot;
+  UPDATE hospital.general_stock_transfer_items SET quantity_received=quantity_approved WHERE id=i.id;
+  INSERT INTO hospital.general_stock_movements(organization_id,facility_id,item_id,lot_id,location_id,movement_type,quantity_delta,unit_cost,source_type,source_id,source_line_id,idempotency_key,reason)
+  VALUES(p_organization_id,t.facility_id,i.item_id,new_lot,t.destination_location_id,'transfer_in',i.quantity_approved,i.unit_cost,'general_stock_transfer',t.id,i.id,p_idempotency_key||':'||i.id::text,'Recepcao de transferencia.');
+ END LOOP;
+ UPDATE hospital.general_stock_transfers SET status='received',received_by=auth.uid(),received_at=now(),updated_at=now() WHERE id=t.id;
+ RETURN jsonb_build_object('transfer_id',t.id,'status','received');
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_receive_transfer(uuid,uuid,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_receive_transfer(uuid,uuid,text) TO authenticated;
+
+
+-- Lock transfer rows to RPC-only state transitions. Draft creation and line insertion
+-- are also performed atomically through the RPC below.
+DROP POLICY IF EXISTS general_stock_transfers_insert ON hospital.general_stock_transfers;
+DROP POLICY IF EXISTS general_stock_transfers_update ON hospital.general_stock_transfers;
+DROP POLICY IF EXISTS general_stock_transfer_items_manage ON hospital.general_stock_transfer_items;
+REVOKE INSERT,UPDATE,DELETE ON hospital.general_stock_transfers,hospital.general_stock_transfer_items FROM authenticated;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_create_transfer(
+ p_organization_id uuid,p_facility_id uuid,p_transfer_number text,
+ p_source_location_id uuid,p_destination_location_id uuid,p_reason text,p_lines jsonb
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE t hospital.general_stock_transfers%rowtype; x jsonb; l hospital.general_stock_lots%rowtype; qty numeric; n integer:=0;
+BEGIN
+ IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
+ OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,NULL) THEN
+  RAISE EXCEPTION 'Sem permissao para criar transferencia nesta unidade.' USING errcode='42501';
+ END IF;
+ IF nullif(trim(p_transfer_number),'') IS NULL OR length(trim(coalesce(p_reason,'')))<3
+ OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0
+ OR p_source_location_id=p_destination_location_id THEN
+  RAISE EXCEPTION 'Dados da transferencia invalidos.' USING errcode='22023';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_source_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active)
+ OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active) THEN
+  RAISE EXCEPTION 'Armazem de origem ou destino invalido.' USING errcode='22023';
+ END IF;
+ INSERT INTO hospital.general_stock_transfers(organization_id,facility_id,transfer_number,source_location_id,destination_location_id,reason,requested_by)
+ VALUES(p_organization_id,p_facility_id,trim(p_transfer_number),p_source_location_id,p_destination_location_id,trim(p_reason),auth.uid())
+ RETURNING * INTO t;
+ FOR x IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
+  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=(x->>'lot_id')::uuid
+   AND organization_id=p_organization_id AND facility_id=p_facility_id FOR UPDATE;
+  qty:=(x->>'quantity')::numeric;
+  IF NOT FOUND OR l.location_id<>p_source_location_id OR l.status<>'available'
+   OR qty<=0 OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<qty
+   OR (l.expiry_date IS NOT NULL AND l.expiry_date<current_date) THEN
+   RAISE EXCEPTION 'Lote/quantidade invalido ou saldo insuficiente.' USING errcode='55000';
+  END IF;
+  INSERT INTO hospital.general_stock_transfer_items(organization_id,facility_id,transfer_id,source_lot_id,item_id,quantity_requested)
+  VALUES(p_organization_id,p_facility_id,t.id,l.id,l.item_id,qty);
+  n:=n+1;
+ END LOOP;
+ RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','draft','lines',n);
+END $$;
 REVOKE ALL ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) FROM public,anon;
 GRANT EXECUTE ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) TO authenticated;
 
