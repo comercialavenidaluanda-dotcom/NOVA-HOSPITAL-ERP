@@ -65,6 +65,57 @@ bindOnce('gwLocationForm','submit',async e=>{e.preventDefault();const {error}=aw
 bindOnce('gwClassifyForm','submit',async e=>{e.preventDefault();const domain=val('gwDestination');const {error}=await A.supabase.rpc('api_general_stock_classify_procurement_order_item',{p_organization_id:org(),p_order_item_id:val('gwOrderItem'),p_destination_domain:domain,p_general_stock_item_id:domain==='general_stock'?val('gwClassifiedItem'):null,p_general_stock_location_id:domain==='general_stock'?val('gwClassifiedLocation')||null:null});if(error)throw toast(error.message,'error');toast('Destino da linha de compra actualizado.');await load();});
 bindOnce('gwReceiptForm','submit',async e=>{e.preventDefault();const {error}=await A.supabase.rpc('api_general_stock_receive_procurement_receipt',{p_organization_id:org(),p_receipt_item_id:val('gwReceiptItem'),p_destination_location_id:val('gwReceiptLocation'),p_lot_number:val('gwLotNumber')||null,p_expiry_date:val('gwExpiry')||null,p_unit_cost:Number(val('gwUnitCost')||0)});if(error)throw toast(error.message,'error');toast('Recepção integrada no Armazém Geral.');e.target.reset();await load();});
 bindOnce('gwSearch','input',()=>{const q=val('gwSearch').toLowerCase();document.querySelectorAll('#gwStockList tbody tr').forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(q));});
+
+bindOnce('gwReqForm','submit',async e=>{
+ e.preventDefault();
+ const facility=val('gwReqFacility'),department=val('gwReqDepartment'),item=state.items.find(x=>x.id===val('gwReqItem'));
+ if(!item)throw new Error('Seleccione um artigo válido.');
+ const {data:rq,error}=await h().from('general_stock_requisitions').insert({organization_id:org(),facility_id:facility,department_id:department,request_number:val('gwReqNumber'),priority:val('gwReqPriority'),purpose:val('gwReqPurpose'),requested_for:val('gwReqDate')||null}).select('*').single();
+ if(error)throw error;
+ const {error:lineError}=await h().from('general_stock_requisition_items').insert({organization_id:org(),facility_id:facility,requisition_id:rq.id,item_id:item.id,quantity_requested:Number(val('gwReqQty')),unit_of_measure:item.unit_of_measure,notes:null});
+ if(lineError)throw new Error('A requisição ficou guardada em rascunho, mas não foi possível gravar a linha: '+lineError.message);
+ const {error:submitError}=await A.supabase.rpc('api_general_stock_submit_requisition',{p_organization_id:org(),p_requisition_id:rq.id});
+ if(submitError)throw new Error('A requisição foi guardada, mas não foi submetida: '+submitError.message);
+ toast('Requisição criada e submetida.');e.target.reset();await load();
+});
+bindOnce('gwTransferForm','submit',async e=>{
+ e.preventDefault();
+ if(val('gwTransferSource')===val('gwTransferDestination'))throw new Error('A origem e o destino têm de ser diferentes.');
+ const {data,error}=await A.supabase.rpc('api_general_stock_create_transfer',{p_organization_id:org(),p_facility_id:val('gwTransferFacility'),p_transfer_number:val('gwTransferNumber'),p_source_location_id:val('gwTransferSource'),p_destination_location_id:val('gwTransferDestination'),p_reason:val('gwTransferReason'),p_lines:[{lot_id:val('gwTransferLot'),quantity:Number(val('gwTransferQty'))}]});
+ if(error)throw error;
+ toast('Transferência criada em rascunho. Submeta-a para aprovação.');e.target.reset();await load();
+});
+bindOnce('gwRequisitions','click',async e=>{
+ const b=e.target.closest('button[data-gw-req-approve],button[data-gw-req-reject],button[data-gw-issue]');if(!b)return;
+ if(b.dataset.gwReqApprove||b.dataset.gwReqReject){
+  const id=b.dataset.gwReqApprove||b.dataset.gwReqReject,approve=!!b.dataset.gwReqApprove;
+  const lines=state.requisitionItems.filter(x=>x.requisition_id===id).map(x=>({item_id:x.id,quantity_approved:approve?Number(x.quantity_requested):0}));
+  const {error}=await A.supabase.rpc('api_general_stock_review_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:approve?'approve':'reject',p_lines:approve?lines:[]});
+  if(error)throw error;toast(approve?'Requisição aprovada.':'Requisição rejeitada.');await load();return;
+ }
+ if(b.dataset.gwIssue){
+  const line=state.requisitionItems.find(x=>x.id===b.dataset.gwIssue);if(!line)throw new Error('Linha de requisição não encontrada.');
+  const lotOptions=state.lots.filter(l=>l.item_id===line.item_id&&l.facility_id===line.facility_id&&l.status==='available'&&Number(l.quantity_on_hand)-Number(l.quantity_reserved)-Number(l.quantity_quarantine)>0);
+  if(!lotOptions.length)throw new Error('Não existe lote disponível para este artigo nesta unidade.');
+  const lotId=lotOptions[0].id,remaining=Number(line.quantity_approved)-Number(line.quantity_fulfilled);
+  const qty=Number(prompt('Quantidade a entregar (máximo '+remaining+'):',String(remaining)));
+  if(!Number.isFinite(qty)||qty<=0||qty>remaining)throw new Error('Quantidade inválida.');
+  const reason=prompt('Motivo / observação da saída:','Entrega da requisição '+state.requisitions.find(r=>r.id===line.requisition_id)?.request_number);
+  if(!reason||reason.trim().length<3)throw new Error('Indique um motivo válido.');
+  const {error}=await A.supabase.rpc('api_general_stock_issue',{p_organization_id:org(),p_lot_id:lotId,p_quantity:qty,p_reason:reason.trim(),p_requisition_item_id:line.id,p_idempotency_key:'gw-issue-'+crypto.randomUUID()});
+  if(error)throw error;toast('Saída registada e associada à requisição.');await load();
+ }
+});
+bindOnce('gwTransfers','click',async e=>{
+ const b=e.target.closest('button[data-gw-transfer-submit],button[data-gw-transfer-approve],button[data-gw-transfer-reject],button[data-gw-transfer-dispatch],button[data-gw-transfer-receive]');if(!b)return;
+ const id=b.dataset.gwTransferSubmit||b.dataset.gwTransferApprove||b.dataset.gwTransferReject||b.dataset.gwTransferDispatch||b.dataset.gwTransferReceive;
+ let action,args={p_organization_id:org(),p_transfer_id:id};
+ if(b.dataset.gwTransferSubmit)action='api_general_stock_submit_transfer';
+ else if(b.dataset.gwTransferApprove||b.dataset.gwTransferReject){action='api_general_stock_review_transfer';args.p_decision=b.dataset.gwTransferApprove?'approve':'reject';}
+ else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';args.p_idempotency_key='gw-dispatch-'+crypto.randomUUID();}
+ else {action='api_general_stock_receive_transfer';args.p_idempotency_key='gw-receive-'+crypto.randomUUID();}
+ const {error}=await A.supabase.rpc(action,args);if(error)throw error;toast('Operação de transferência concluída.');await load();
+});
 }
 window.NOVA_GeneralWarehouseModule={render,load,bind};
 })();
