@@ -140,7 +140,7 @@ h().from('general_stock_lots').select('*').eq('organization_id',org()).order('ex
 h().from('general_stock_movements').select('*').eq('organization_id',org()).order('occurred_at',{ascending:false}).limit(100),
 c().from('facilities').select('id,name').eq('organization_id',org()).order('name'),
 c().from('departments').select('id,name,facility_id').eq('organization_id',org()).order('name'),
-h().from('procurement_orders').select('id,order_number,status').eq('organization_id',org()).in('status',['issued','partially_received']),
+h().from('procurement_orders').select('id,order_number,status').eq('organization_id',org()).limit(1000),
 h().from('procurement_order_items').select('*').eq('organization_id',org()).limit(500),
 h().from('procurement_receipts').select('id,receipt_number,status').eq('organization_id',org()).eq('status','confirmed'),
 h().from('procurement_receipt_items').select('*').eq('organization_id',org()).limit(1000),
