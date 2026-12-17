@@ -1,0 +1,79 @@
+# OT-020D — Integração operacional entre Compras e domínios de destino
+
+## Estado
+Draft de implementação. Esta especificação não declara integrações activas nem alterações aplicadas ao Supabase.
+
+## Objectivo
+Fechar o percurso da linha de compra até ao destino operacional correcto, com rastreabilidade ponta a ponta, sem duplicar stocks, activos ou lançamentos contabilísticos.
+
+## Princípios obrigatórios
+1. Auditoria do código, migrações e RPCs existentes antes de criar qualquer tabela, coluna, função ou permissão.
+2. Reutilizar os contratos e motores institucionais existentes. Não criar um segundo motor de stock, património, documentos ou contabilidade.
+3. Uma linha de compra tem um único domínio de destino e uma única recepção efectiva. Repetições devem ser idempotentes.
+4. Não aceitar stock inicial, recepção, activo ou lançamento financeiro fictício para preencher demonstrações.
+5. Não permitir escrita directa que contorne RPCs, RLS, FORCE RLS, validação de organização, unidade, departamento ou segregação de funções.
+6. Não expor dados clínicos a Compras, Armazém Geral ou Contabilidade quando não forem necessários.
+7. Todas as operações devem preservar referências à encomenda, linha, recepção, documento e movimento de origem.
+
+## Domínios de encaminhamento
+- `general_stock`: consumíveis e materiais gerais; a recepção cria movimentos no Armazém Geral OT-020.
+- `pharmacy`: medicamentos e produtos farmacêuticos; encaminhar para o fluxo e inventário farmacêutico existentes. Nunca criar cópia em `general_stock`.
+- `diagnostics`: reagentes, consumíveis e materiais de laboratório/imagiologia; encaminhar para o inventário próprio existente. Nunca criar cópia em stock geral.
+- `asset`: equipamento e bens duradouros; criar ou actualizar o registo patrimonial através do fluxo existente, com número de inventário, série, localização, responsável, garantia e documento de aquisição quando esses campos/contratos já existirem.
+- `service_expense`: serviços e despesas sem stock nem activo; encaminhar para o circuito financeiro/contabilístico existente.
+- Destino não classificado: bloquear a recepção e exigir classificação explícita. Não inferir automaticamente o destino apenas pelo texto da descrição.
+
+## Fluxo funcional
+1. Compras cria e aprova a encomenda.
+2. Cada linha é classificada para um domínio de destino, com artigo/referência de destino válida.
+3. A recepção regista quantidades recebidas, rejeitadas e em falta, lote/série/validade quando aplicável, fornecedor, unidade e documento de suporte.
+4. O servidor valida a encomenda, estado da linha, quantidade ainda recebível, destino, permissões e âmbito institucional.
+5. Uma única transacção confirma a recepção e chama o mecanismo do domínio de destino já existente. Se o domínio não puder participar na mesma transacção, usar uma outbox durável e idempotente com estados explícitos; nunca marcar a recepção como concluída antes da confirmação do destino.
+6. A reconciliação compara quantidades encomendadas, recebidas, rejeitadas, pendentes e aceites no destino.
+7. A documentação institucional emite/arquiva a guia de recepção e mantém referências cruzadas aos movimentos ou activos gerados.
+8. O custo é disponibilizado ao circuito contabilístico existente uma única vez, sem criar lançamento contabilístico paralelo.
+
+## Regras de integridade e segurança
+- Chave idempotente por linha de encomenda + evento de recepção; rejeitar repetição com conteúdo divergente.
+- Bloqueio concorrente da linha da encomenda durante a recepção; não ultrapassar a quantidade aprovada menos a já recebida.
+- Separação de funções: quem regista/recebe não aprova a própria recepção quando o modelo institucional exigir dupla validação.
+- RLS e FORCE RLS nas novas tabelas, se forem estritamente necessárias; policies por organização e âmbito de unidade/departamento.
+- RPCs com validação server-side de sessão, permissões e referências; não conceder permissões genéricas nem EXECUTE a anon.
+- Não usar SECURITY DEFINER como atalho para resolver permissões. Se uma função privilegiada existente for indispensável, rever search_path, auth.uid(), grants e validação interna.
+- Operações compensatórias e reversões auditáveis; nunca apagar movimentos confirmados.
+- Segredos e service_role nunca entram no frontend.
+
+## Entregáveis técnicos
+- Mapa de contratos existentes por domínio: tabelas, RPCs, triggers, permissões, RLS e motor documental.
+- Matriz de encaminhamento de artigos/categorias e validação de destino.
+- Recepção parcial e total, rejeição, devolução ao fornecedor e reconciliação.
+- Referências cruzadas entre Compras, destino, documento e Contabilidade.
+- Interface operacional com estados reais, bloqueios e mensagens de erro accionáveis.
+- Testes unitários/estáticos e testes SQL transaccionais; depois testes autenticados end-to-end com perfis distintos.
+- Relatório de homologação com evidência e pendências.
+
+## Critérios de aceitação
+- Uma linha de compra para cada domínio cria exactamente um efeito no domínio correcto.
+- Uma segunda submissão idêntica não duplica stock, activo, documento nem lançamento.
+- Uma recepção acima da quantidade aprovada é recusada.
+- Linhas sem destino ou destino incompatível são bloqueadas.
+- Farmácia e Diagnóstico não apresentam cópias no Armazém Geral.
+- Bens duradouros aparecem uma única vez no Património, com referência à compra.
+- Contabilidade recebe referência/custo uma única vez e mantém o seu workflow de aprovação.
+- Utilizadores de outra organização não conseguem consultar nem alterar operações.
+- Perfis sem permissão não conseguem classificar, receber, aprovar ou reconciliar.
+- Documentos podem ser pré-visualizados, emitidos, arquivados e reabertos pelo motor institucional existente.
+- Testes de browser e Supabase concluídos antes de retirar o estado Draft.
+
+## Dependências e bloqueios
+- OT-020A/B/C (#65–#68) continuam em Draft e são dependências lógicas; não se assume que estejam aplicadas em produção.
+- O acesso ao projecto Supabase oficial continua a devolver erro de permissões nesta sessão. Por isso, a auditoria do schema vivo, execução de migrações e testes SQL reais estão bloqueados.
+- Não fazer merge, deploy ou aplicação em produção até validar a cadeia de dependências e a homologação real.
+
+## Plano de trabalho
+A. Inspeccionar migrações e código existentes de Compras, Farmácia, Diagnóstico, Património, Contabilidade e motor documental.
+B. Documentar contratos reais e eliminar qualquer pressuposto não confirmado.
+C. Implementar adaptadores apenas para os contratos confirmados, mantendo as transacções idempotentes.
+D. Ligar a interface e documentos.
+E. Testar isolamento, concorrência, repetição, reconciliação e permissões.
+F. Manter Draft até aprovação técnica e validação Supabase/Vercel.
