@@ -102,6 +102,7 @@ BEGIN
  AND l.quantity_on_hand>0
  ORDER BY l.item_id,l.expiry_date NULLS LAST,l.created_at,l.id;
  GET DIAGNOSTICS v_lines=ROW_COUNT;
+ IF v_lines=0 THEN RAISE EXCEPTION 'Este armazem nao tem lotes com saldo para inventariar.' USING errcode='55000'; END IF;
  RETURN jsonb_build_object('count_id',v_count.id,'count_number',v_count.count_number,'lines_created',v_lines,'status',v_count.status);
 END $$;
 REVOKE ALL ON FUNCTION public.api_general_stock_create_count(uuid,uuid,uuid,text,text) FROM public,anon;
