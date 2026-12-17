@@ -559,7 +559,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
       <div class="form-grid"><div class="field"><label for="regEmployeeCount">NÚMERO DE COLABORADORES *</label><input id="regEmployeeCount" type="number" min="1" max="1000000" value="10" required></div><div class="field"><label for="regFacilityCount">NÚMERO DE INSTALAÇÕES *</label><input id="regFacilityCount" type="number" min="1" max="10000" value="1" required></div></div>
       <div class="field"><label for="regOperatingModel">MODELO OPERACIONAL *</label><select id="regOperatingModel"><option value="single_facility">Instalação única</option><option value="multi_facility">Múltiplas instalações</option><option value="network">Rede institucional</option></select></div>
       <div class="field"><label>SERVIÇOS DISPONÍVEIS *</label><div class="service-grid" id="registrationServices">
-        <label><input type="checkbox" value="outpatient" checked> Consulta externa</label><label><input type="checkbox" value="inpatient"> Internamento</label><label><input type="checkbox" value="emergency"> Urgência</label><label><input type="checkbox" value="surgery"> Cirurgia</label><label><input type="checkbox" value="maternity"> Maternidade</label><label><input type="checkbox" value="pediatrics"> Pediatria</label><label><input type="checkbox" value="laboratory"> Laboratório</label><label><input type="checkbox" value="imaging"> Imagiologia</label><label><input type="checkbox" value="pharmacy"> Farmácia</label><label><input type="checkbox" value="psychology"> Psicologia</label><label><input type="checkbox" value="rehabilitation"> Reabilitação</label><label><input type="checkbox" value="home_care"> Cuidados domiciliários</label>
+        <label><input type="checkbox" value="outpatient" checked> Consulta externa</label><label><input type="checkbox" value="inpatient"> Internamento</label><label><input type="checkbox" value="emergency"> Urgência</label><label><input type="checkbox" value="surgery"> Cirurgia</label><label><input type="checkbox" value="maternity"> Maternidade</label><label><input type="checkbox" value="pediatrics"> Pediatria</label><label><input type="checkbox" value="laboratory"> Laboratório</label><label><input type="checkbox" value="imaging"> Imagiologia</label><label><input type="checkbox" value="pharmacy"> Farmácia</label><label><input type="checkbox" value="psychology"> Psicologia</label><label><input type="checkbox" value="psychiatry"> Psiquiatria</label><label><input type="checkbox" value="rehabilitation"> Reabilitação</label><label><input type="checkbox" value="home_care"> Cuidados domiciliários</label>
       </div></div>
       <div class="section-kicker">PLANOS DE ADESÃO E MÓDULOS ADICIONAIS</div>
       <div class="notice" style="border:1px solid #16a34a;background:#f0fdf4;color:#166534;margin:10px 0 14px"><strong>Campanha de adesão: 15 dias gratuitos.</strong><br>Na adesão promocional, qualquer plano — START, PROFESSIONAL, BUSINESS ou ENTERPRISE — inclui 15 dias de utilização sem cobrança. O período e as condições ficam identificados na proposta/contrato antes da activação.</div>
@@ -732,7 +732,7 @@ body[data-theme="dark"]{--bg:#101923;--card:#182635;--ink:#e8eff6;--muted:#a4b3c
    dental_clinic:{type:'clinic',establishment:'specialty_clinic',services:['outpatient']},
    orthopedics_clinic:{type:'clinic',establishment:'specialty_clinic',services:['outpatient','surgery','rehabilitation']},
    psychology_clinic:{type:'psychology_clinic',establishment:'mental_health_center',services:['outpatient','psychology']},
-   psychiatry_clinic:{type:'clinic',establishment:'mental_health_center',services:['outpatient','psychology']},
+   psychiatry_clinic:{type:'clinic',establishment:'mental_health_center',services:['outpatient','psychiatry']},
    medical_office:{type:'medical_office',establishment:'medical_office',services:['outpatient']},
    polyclinic:{type:'polyclinic',establishment:'polyclinic',services:['outpatient','emergency','laboratory','imaging','pharmacy']},
    clinical_laboratory:{type:'diagnostic_center',establishment:'laboratory',services:['laboratory']},
@@ -2290,7 +2290,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    dental_clinic:['outpatient','dental','diagnostics'],
    orthopedics_clinic:['outpatient','orthopedics','diagnostics','surgery','rehabilitation'],
    psychology_clinic:['outpatient','psychology'],
-   psychiatry_clinic:['outpatient','psychology','psychiatry'],
+   psychiatry_clinic:['outpatient','psychiatry'],
    medical_office:['outpatient'],
    polyclinic:['outpatient','emergency','laboratory','imaging','pharmacy','diagnostics'],
    clinical_laboratory:['laboratory','diagnostics'],
