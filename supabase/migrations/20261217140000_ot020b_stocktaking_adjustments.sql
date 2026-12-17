@@ -270,7 +270,7 @@ REVOKE ALL ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,tex
 GRANT EXECUTE ON FUNCTION public.api_general_stock_quarantine(uuid,uuid,numeric,text,boolean,text) TO authenticated;
 
 
- RETURN jsonb_build_object('movement_id',v_moveCREATE OR REPLACE FUNCTION public.api_general_stock_return(
+CREATE OR REPLACE FUNCTION public.api_general_stock_return(
  p_organization_id uuid,p_lot_id uuid,p_source_movement_id uuid,p_quantity numeric,p_reason text,p_idempotency_key text
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_issue hospital.general_stock_movements%rowtype;
