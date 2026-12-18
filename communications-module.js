@@ -5,7 +5,7 @@
 (function(){
  'use strict';
  const api=()=>window.NOVA_ERP_API;
- const state={messages:[],announcements:[],recipients:[],profiles:{},readAnnouncementIds:new Set(),canSend:false,canAnnounce:false,loading:false};
+ const state={messages:[],announcements:[],recipients:[],profiles:{},readAnnouncementIds:new Set(),canRead:false,canSend:false,canAnnounce:false,loading:false};
  const esc=s=>api().esc(String(s==null?'':s));
  const dateLabel=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTime())?'—':d.toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'});};
  const userId=()=>api().currentUser&&api().currentUser.id;
@@ -35,10 +35,11 @@
   if($('comUnreadMessages'))$('comUnreadMessages').textContent=String(state.messages.filter(m=>m.recipient_user_id===userId()&&!m.read_at).length);
   if($('comAnnouncementCount'))$('comAnnouncementCount').textContent=String(state.announcements.length);
   if($('comRecipientsCount'))$('comRecipientsCount').textContent=String(state.recipients.length);
+  if($('comMessageForm'))$('comMessageForm').classList.toggle('hidden',!state.canRead||!state.canSend);
+  if($('comMessageFeedback'))$('comMessageFeedback').textContent=!state.canRead?'A sua conta não tem a permissão communications.read.':(state.canSend?'Envio disponível para membros activos da instituição.':'A sua conta não tem a permissão communications.send.');
   const select=$('comRecipient');
   if(select){select.innerHTML='<option value="">Seleccione o destinatário</option>'+state.recipients.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.name)+'</option>').join('');select.disabled=!state.canSend||!state.recipients.length;}
   if($('comSend'))$('comSend').disabled=!state.canSend||!state.recipients.length;
-  if($('comMessageFeedback'))$('comMessageFeedback').textContent=state.canSend?'Envio disponível para membros activos da instituição.':'A sua conta não tem a permissão communications.send.';
   if($('comAnnouncementComposer'))$('comAnnouncementComposer').classList.toggle('hidden',!state.canAnnounce);
   const msgHost=$('comMessagesList');
   if(msgHost){
@@ -69,6 +70,8 @@
   try{
    const current=userId();if(!current||!org()||!db())throw new Error('Sessão ou instituição activa indisponível.');
    const comm=db().schema('communications');
+   const canRead=await hasPermission('communications.read');
+   if(!canRead)throw new Error('A sua conta não tem a permissão communications.read.');
    const [messages,announcements,reads,canSend,canAnnounce,members]=await Promise.all([
     comm.from('messages').select('id,organization_id,sender_user_id,recipient_user_id,subject,body,created_at,read_at').eq('organization_id',org()).or('sender_user_id.eq.'+current+',recipient_user_id.eq.'+current).order('created_at',{ascending:false}).limit(100),
     comm.from('announcements').select('id,organization_id,title,body,priority,status,published_at,expires_at,created_at').eq('organization_id',org()).eq('status','published').order('published_at',{ascending:false}).limit(100),
@@ -78,7 +81,7 @@
     comm.rpc('list_directory',{p_organization_id:org()})
    ]);
    for(const result of [messages,announcements,reads,members])if(result.error)throw result.error;
-   state.messages=messages.data||[];state.announcements=announcements.data||[];state.readAnnouncementIds=new Set((reads.data||[]).map(x=>x.announcement_id));state.canSend=canSend;state.canAnnounce=canAnnounce;
+   state.messages=messages.data||[];state.announcements=announcements.data||[];state.readAnnouncementIds=new Set((reads.data||[]).map(x=>x.announcement_id));state.canRead=true;state.canSend=canSend;state.canAnnounce=canAnnounce;
    state.profiles={};
    (members.data||[]).forEach(x=>state.profiles[x.user_id]=x.display_name||'Utilizador');
    state.recipients=(members.data||[]).map(x=>({user_id:x.user_id,name:x.display_name||('Utilizador '+x.user_id.slice(0,8))}));
@@ -86,7 +89,7 @@
    if($('comAnnouncementNotice'))$('comAnnouncementNotice').textContent='Comunicados publicados e autorizados para a instituição activa.';
    paint();
   }catch(err){
-   state.messages=[];state.announcements=[];state.recipients=[];
+   state.messages=[];state.announcements=[];state.recipients=[];state.canRead=false;state.canSend=false;state.canAnnounce=false;
    if($('comMessageNotice')){$('comMessageNotice').className='notice warn';$('comMessageNotice').textContent='Não foi possível carregar a comunicação: '+String(err.message||err);}
    if($('comAnnouncementNotice'))$('comAnnouncementNotice').textContent='Consulta indisponível.';
    paint();
@@ -96,7 +99,7 @@
   e.preventDefault();const $=api().$;const btn=$('comSend');if(btn)btn.disabled=true;
   try{
    const payload={organization_id:org(),sender_user_id:userId(),recipient_user_id:$('comRecipient').value,subject:$('comSubject').value.trim(),body:$('comBody').value.trim()};
-   if(!payload.recipient_user_id||payload.subject.length<2||payload.body.length<1)throw new Error('Preencha o destinatário, assunto e mensagem.');
+   if(!payload.recipient_user_id||payload.recipient_user_id===userId()||payload.subject.length<2||payload.body.length<1)throw new Error('Seleccione outro membro e preencha o assunto e a mensagem.');
    const {error}=await db().schema('communications').from('messages').insert(payload);if(error)throw error;
    $('comMessageForm').reset();api().toast('Mensagem enviada.');await load();
   }catch(err){api().toast(err.message||'Falha ao enviar mensagem.','error');}
