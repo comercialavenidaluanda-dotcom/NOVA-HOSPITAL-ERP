@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/recuperar-conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/recuperar-conta/",
+      "destination": "/index.html"
+    }
+  ]
+}
