@@ -26,7 +26,7 @@ if(!$('psyWorkspace'))return;
 const q=await Promise.all([
 D().from('clinics').select('id,name,clinic_code,operating_mode').eq('organization_id',O()).eq('status','active').order('name'),
 D().from('patients').select('id,master_patient_id,clinic_id,patient_code,full_name,preferred_name,birth_date,status').eq('organization_id',O()).eq('status','active').order('full_name').limit(100),
-D().from('professionals').select('id,full_name,professional_type').eq('organization_id',O()).eq('status','active').order('full_name'),
+D().from('professionals').select('id,user_id,full_name,professional_type,status').eq('organization_id',O()).eq('status','active').order('full_name'),
 D().from('services').select('id,clinic_id,name,duration_minutes').eq('organization_id',O()).eq('status','active').order('name'),
 A().supabase.schema('documents').from('document_templates').select('document_code,display_name,template_config,enabled').eq('organization_id',O()).eq('enabled',true).order('display_name'),
 D().from('professional_clinics').select('professional_id,clinic_id').eq('organization_id',O()).eq('status','active'),
