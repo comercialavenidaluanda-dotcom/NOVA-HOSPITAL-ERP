@@ -83,6 +83,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_count(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_location hospital.general_stock_locations%rowtype; v_count hospital.general_stock_counts%rowtype; v_lines integer;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.manage') THEN
   RAISE EXCEPTION 'Sem permissao para iniciar inventario.' USING errcode='42501';
  END IF;
@@ -112,6 +114,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_record_count_line(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_line hospital.general_stock_count_items%rowtype; v_count hospital.general_stock_counts%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.manage') THEN
   RAISE EXCEPTION 'Sem permissao para registar contagem.' USING errcode='42501';
  END IF;
@@ -138,6 +142,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_submit_count(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_count hospital.general_stock_counts%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.manage') THEN RAISE EXCEPTION 'Sem permissao para submeter inventario.' USING errcode='42501'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR v_count.status<>'draft' THEN RAISE EXCEPTION 'Inventario nao esta em rascunho.' USING errcode='55000'; END IF;
@@ -159,6 +165,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_review_count(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_count hospital.general_stock_counts%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.approve') THEN RAISE EXCEPTION 'Sem permissao para aprovar inventario.' USING errcode='42501'; END IF;
  IF p_decision NOT IN ('approve','reject') THEN RAISE EXCEPTION 'Decisao invalida.' USING errcode='22023'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
@@ -179,6 +187,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_post_count(
 DECLARE v_count hospital.general_stock_counts%rowtype; v_line hospital.general_stock_count_items%rowtype;
  v_lot hospital.general_stock_lots%rowtype; v_delta numeric; v_posted integer:=0;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.count.approve') THEN RAISE EXCEPTION 'Sem permissao para aplicar ajustes.' USING errcode='42501'; END IF;
  SELECT * INTO v_count FROM hospital.general_stock_counts WHERE id=p_count_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND OR v_count.status<>'approved' THEN RAISE EXCEPTION 'Inventario tem de estar aprovado antes de aplicar ajustes.' USING errcode='55000'; END IF;
@@ -218,6 +228,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_quarantine(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_type text; v_move hospital.general_stock_movements%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.quarantine.manage') THEN
   RAISE EXCEPTION 'Sem permissao para gerir quarentena.' USING errcode='42501';
  END IF;
@@ -277,6 +289,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_return(
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_issue hospital.general_stock_movements%rowtype;
  v_move hospital.general_stock_movements%rowtype; v_already_returned numeric;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.return.manage') THEN
   RAISE EXCEPTION 'Sem permissao para devolucoes.' USING errcode='42501';
  END IF;
@@ -380,6 +394,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_return(
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_issue hospital.general_stock_movements%rowtype;
  v_move hospital.general_stock_movements%rowtype; v_already_returned numeric;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.return.manage') THEN
   RAISE EXCEPTION 'Sem permissao para devolucoes.' USING errcode='42501';
  END IF;
@@ -525,6 +541,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_return(
 DECLARE v_lot hospital.general_stock_lots%rowtype; v_issue hospital.general_stock_movements%rowtype;
  v_move hospital.general_stock_movements%rowtype; v_already_returned numeric;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.return.manage') THEN
   RAISE EXCEPTION 'Sem permissao para devolucoes.' USING errcode='42501';
  END IF;
