@@ -428,17 +428,23 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_transfer(
  p_source_location_id uuid,p_destination_location_id uuid,p_reason text,p_lines jsonb
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,hospital,core AS $$
-DECLARE t hospital.general_stock_transfers%rowtype; x jsonb; l hospital.general_stock_lots%rowtype; qty numeric; n integer:=0;
+DECLARE
+ t hospital.general_stock_transfers%rowtype;
+ x jsonb;
+ l hospital.general_stock_lots%rowtype;
+ qty numeric;
+ n integer:=0;
+ v_existing_count integer;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
  IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
- IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
- OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,NULL) THEN
+ IF NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
+    OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,NULL) THEN
   RAISE EXCEPTION 'Sem permissao para criar transferencia nesta unidade.' USING errcode='42501';
  END IF;
  IF nullif(trim(p_transfer_number),'') IS NULL OR length(trim(coalesce(p_reason,'')))<3
- OR p_facility_id IS NULL OR p_source_location_id IS NULL OR p_destination_location_id IS NULL
- OR p_source_location_id=p_destination_location_id THEN
+    OR p_facility_id IS NULL OR p_source_location_id IS NULL OR p_destination_location_id IS NULL
+    OR p_source_location_id=p_destination_location_id THEN
   RAISE EXCEPTION 'Dados da transferencia invalidos.' USING errcode='22023';
  END IF;
  IF p_lines IS NULL OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' THEN
@@ -451,29 +457,151 @@ BEGIN
   GROUP BY x.value->>'lot_id' HAVING count(*)>1) THEN
   RAISE EXCEPTION 'Cada lote só pode constar uma vez na transferencia.' USING errcode='22023';
  END IF;
- IF NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_source_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active)
- OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active) THEN
+
+ -- Transfer number is the stable request key; a retry must match every line.
+ SELECT * INTO t FROM hospital.general_stock_transfers
+ WHERE organization_id=p_organization_id AND transfer_number=trim(p_transfer_number)
+ FOR UPDATE;
+ IF FOUND THEN
+  IF t.requested_by IS DISTINCT FROM auth.uid()
+     OR t.facility_id IS DISTINCT FROM p_facility_id
+     OR t.source_location_id IS DISTINCT FROM p_source_location_id
+     OR t.destination_location_id IS DISTINCT FROM p_destination_location_id
+     OR t.reason IS DISTINCT FROM trim(p_reason) THEN
+   RAISE EXCEPTION 'O número da transferência já foi usado com dados diferentes.' USING errcode='22023';
+  END IF;
+  SELECT count(*) INTO v_existing_count FROM hospital.general_stock_transfer_items
+  WHERE transfer_id=t.id AND organization_id=p_organization_id;
+  IF v_existing_count<>jsonb_array_length(p_lines)
+     OR EXISTS(
+      SELECT 1 FROM jsonb_array_elements(p_lines) AS x(value)
+      LEFT JOIN hospital.general_stock_transfer_items ti
+       ON ti.transfer_id=t.id AND ti.organization_id=p_organization_id
+      AND ti.source_lot_id=(x.value->>'lot_id')::uuid
+      WHERE ti.id IS NULL
+         OR ti.quantity_requested IS DISTINCT FROM nullif(x.value->>'quantity','')::numeric
+     ) THEN
+   RAISE EXCEPTION 'O número da transferência já foi usado com linhas ou quantidades diferentes.' USING errcode='22023';
+  END IF;
+  RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','already_processed','transfer_status',t.status);
+ END IF;
+
+ IF NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations
+  WHERE id=p_source_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active)
+ OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations
+  WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active) THEN
   RAISE EXCEPTION 'Armazem de origem ou destino invalido.' USING errcode='22023';
  END IF;
- INSERT INTO hospital.general_stock_transfers(organization_id,facility_id,transfer_number,source_location_id,destination_location_id,reason,requested_by)
- VALUES(p_organization_id,p_facility_id,trim(p_transfer_number),p_source_location_id,p_destination_location_id,trim(p_reason),auth.uid())
- RETURNING * INTO t;
+ INSERT INTO hospital.general_stock_transfers(
+  organization_id,facility_id,transfer_number,source_location_id,destination_location_id,reason,requested_by
+ ) VALUES(
+  p_organization_id,p_facility_id,trim(p_transfer_number),p_source_location_id,p_destination_location_id,trim(p_reason),auth.uid()
+ ) RETURNING * INTO t;
  FOR x IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
-  SELECT * INTO l FROM hospital.general_stock_lots WHERE id=(x->>'lot_id')::uuid
-   AND organization_id=p_organization_id AND facility_id=p_facility_id FOR UPDATE;
+  SELECT * INTO l FROM hospital.general_stock_lots
+  WHERE id=(x->>'lot_id')::uuid AND organization_id=p_organization_id AND facility_id=p_facility_id
+  FOR UPDATE;
   qty:=nullif(x->>'quantity','')::numeric;
   IF NOT FOUND OR qty IS NULL OR l.location_id<>p_source_location_id OR l.status<>'available'
-   OR qty<=0 OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<qty
-   OR (l.expiry_date IS NOT NULL AND l.expiry_date<current_date) THEN
+     OR qty<=0 OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<qty
+     OR (l.expiry_date IS NOT NULL AND l.expiry_date<current_date) THEN
    RAISE EXCEPTION 'Lote/quantidade invalido ou saldo insuficiente.' USING errcode='55000';
   END IF;
-  INSERT INTO hospital.general_stock_transfer_items(organization_id,facility_id,transfer_id,source_lot_id,item_id,quantity_requested)
-  VALUES(p_organization_id,p_facility_id,t.id,l.id,l.item_id,qty);
+  INSERT INTO hospital.general_stock_transfer_items(
+   organization_id,facility_id,transfer_id,source_lot_id,item_id,quantity_requested
+  ) VALUES(p_organization_id,p_facility_id,t.id,l.id,l.item_id,qty);
   n:=n+1;
  END LOOP;
- RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','draft','lines',n);
+ RETURN jsonb_build_object('transfer_id',t.id,'transfer_number',t.transfer_number,'status','created','lines',n);
 END $$;
 REVOKE ALL ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) FROM public,anon;
 GRANT EXECUTE ON FUNCTION public.api_general_stock_create_transfer(uuid,uuid,text,uuid,uuid,text,jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.api_general_stock_create_requisition(
+ p_organization_id uuid,p_facility_id uuid,p_department_id uuid,
+ p_request_number text,p_priority text,p_purpose text,p_item_id uuid,
+ p_quantity numeric,p_requested_for date DEFAULT NULL,p_notes text DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE
+ rq hospital.general_stock_requisitions%rowtype;
+ ri hospital.general_stock_requisition_items%rowtype;
+ it hospital.general_stock_items%rowtype;
+ v_count integer;
+ v_submit jsonb;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
+ IF NOT core.has_org_permission(p_organization_id,'inventory.general.requisition.create')
+    OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,p_department_id) THEN
+  RAISE EXCEPTION 'Sem permissao para criar requisicao nesta unidade/departamento.' USING errcode='42501';
+ END IF;
+ IF p_facility_id IS NULL OR p_department_id IS NULL OR p_item_id IS NULL
+    OR nullif(trim(coalesce(p_request_number,'')),'') IS NULL
+    OR length(trim(coalesce(p_purpose,'')))<3
+    OR p_quantity IS NULL OR p_quantity<=0
+    OR p_priority NOT IN ('low','normal','high','critical') THEN
+  RAISE EXCEPTION 'Dados da requisicao invalidos.' USING errcode='22023';
+ END IF;
+ SELECT * INTO it FROM hospital.general_stock_items
+ WHERE id=p_item_id AND organization_id=p_organization_id AND is_active;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Artigo inexistente ou inactivo.' USING errcode='22023'; END IF;
+
+ SELECT * INTO rq FROM hospital.general_stock_requisitions
+ WHERE organization_id=p_organization_id AND request_number=trim(p_request_number)
+ FOR UPDATE;
+ IF FOUND THEN
+  IF rq.requested_by IS DISTINCT FROM auth.uid()
+     OR rq.facility_id IS DISTINCT FROM p_facility_id
+     OR rq.department_id IS DISTINCT FROM p_department_id
+     OR rq.priority IS DISTINCT FROM p_priority
+     OR rq.purpose IS DISTINCT FROM trim(p_purpose)
+     OR rq.requested_for IS DISTINCT FROM p_requested_for THEN
+   RAISE EXCEPTION 'O número da requisição já foi usado com dados diferentes.' USING errcode='22023';
+  END IF;
+  SELECT count(*) INTO v_count FROM hospital.general_stock_requisition_items
+  WHERE requisition_id=rq.id AND organization_id=p_organization_id;
+  IF v_count=0 AND rq.status='draft' THEN
+   INSERT INTO hospital.general_stock_requisition_items(
+    organization_id,facility_id,requisition_id,item_id,quantity_requested,unit_of_measure,notes
+   ) VALUES(p_organization_id,p_facility_id,rq.id,it.id,p_quantity,it.unit_of_measure,p_notes)
+   RETURNING * INTO ri;
+  ELSIF v_count=1 THEN
+   SELECT * INTO ri FROM hospital.general_stock_requisition_items
+   WHERE requisition_id=rq.id AND organization_id=p_organization_id;
+   IF ri.item_id IS DISTINCT FROM it.id
+      OR ri.quantity_requested IS DISTINCT FROM p_quantity
+      OR ri.notes IS DISTINCT FROM p_notes THEN
+    RAISE EXCEPTION 'O número da requisição já foi usado com artigo ou quantidade diferente.' USING errcode='22023';
+   END IF;
+  ELSE
+   RAISE EXCEPTION 'A requisição existente tem uma estrutura diferente da operação repetida.' USING errcode='22023';
+  END IF;
+  IF rq.status='draft' THEN
+   v_submit:=public.api_general_stock_submit_requisition(p_organization_id,rq.id);
+   RETURN jsonb_build_object('requisition_id',rq.id,'request_number',rq.request_number,'status','submitted','recovered',true);
+  END IF;
+  IF rq.status IN ('submitted','approved','partially_fulfilled','fulfilled') THEN
+   RETURN jsonb_build_object('requisition_id',rq.id,'request_number',rq.request_number,'status','already_processed','requisition_status',rq.status);
+  END IF;
+  RAISE EXCEPTION 'O número da requisição pertence a um pedido rejeitado ou cancelado.' USING errcode='55000';
+ END IF;
+
+ INSERT INTO hospital.general_stock_requisitions(
+  organization_id,facility_id,department_id,request_number,requested_by,priority,purpose,requested_for
+ ) VALUES(
+  p_organization_id,p_facility_id,p_department_id,trim(p_request_number),auth.uid(),
+  p_priority,trim(p_purpose),p_requested_for
+ ) RETURNING * INTO rq;
+ INSERT INTO hospital.general_stock_requisition_items(
+  organization_id,facility_id,requisition_id,item_id,quantity_requested,unit_of_measure,notes
+ ) VALUES(
+  p_organization_id,p_facility_id,rq.id,it.id,p_quantity,it.unit_of_measure,p_notes
+ ) RETURNING * INTO ri;
+ v_submit:=public.api_general_stock_submit_requisition(p_organization_id,rq.id);
+ RETURN jsonb_build_object('requisition_id',rq.id,'request_number',rq.request_number,'status','submitted','recovered',false);
+END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_create_requisition(uuid,uuid,uuid,text,text,text,uuid,numeric,date,text) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_create_requisition(uuid,uuid,uuid,text,text,text,uuid,numeric,date,text) TO authenticated;
 
 COMMIT;
