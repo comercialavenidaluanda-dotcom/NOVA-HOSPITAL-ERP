@@ -143,3 +143,30 @@ create policy messages_update_recipient_read on communications.messages
  for update to authenticated
  using (recipient_user_id=(select auth.uid()) and core.is_org_member(organization_id))
  with check (recipient_user_id=(select auth.uid()) and core.is_org_member(organization_id));
+
+-- Directory RPC: exposes only active member IDs and display names to authorised
+-- senders. It deliberately avoids granting broad SELECT on core.user_profiles.
+create or replace function communications.list_directory(p_organization_id uuid)
+returns table(user_id uuid, display_name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+ select
+  m.user_id,
+  coalesce(nullif(btrim(p.preferred_name),''),nullif(btrim(p.full_name),''),'Utilizador')::text
+ from core.organization_memberships m
+ join core.user_profiles p on p.user_id=m.user_id and p.status='active'
+ where m.organization_id=p_organization_id
+  and m.membership_status='active'
+  and m.user_id <> (select auth.uid())
+  and (select auth.uid()) is not null
+  and core.is_org_member(p_organization_id)
+  and core.has_org_permission(p_organization_id,'communications.send');
+$function$;
+
+revoke all on function communications.list_directory(uuid) from public,anon;
+grant execute on function communications.list_directory(uuid) to authenticated;
+comment on function communications.list_directory(uuid) is
+ 'Returns only active member IDs and display names to authenticated communication senders within their own organization.';
