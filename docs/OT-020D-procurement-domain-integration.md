@@ -99,3 +99,20 @@ F. Manter Draft até aprovação técnica e validação Supabase/Vercel.
 
 ### Património — limitação do registo unitário
 A função existente `api_register_received_procurement_asset` exige que a linha da encomenda tenha quantidade encomendada e recebida exactamente igual a 1. A interface foi corrigida para não oferecer registo patrimonial individual em linhas com múltiplas unidades; informa o utilizador de que deve separar os equipamentos em linhas unitárias. A extensão para registo em lote de vários activos exige uma operação transaccional própria e permanece pendente.
+
+
+## Pré-condições de integração por domínio — verificação viva (18-12-2026)
+
+A auditoria read-only encontrou zero registos nas seguintes tabelas: `hospital.procurement_orders`, `hospital.procurement_order_items`, `pharmacy.medications`, `pharmacy.stock_locations`, `pharmacy.stock_lots`, `clinical.diagnostic_inventory_items` e `clinical.diagnostic_inventory_lots`.
+
+Isto significa que não existem ainda dados de catálogo/localização para testar os adaptadores. Não se deve criar stock automaticamente por correspondência textual de descrições.
+
+### Contratos necessários antes da integração transaccional
+- **Farmácia:** mapear cada linha de compra a um `pharmacy.medications.id` validado e a um `pharmacy.stock_locations.id` activo; exigir lote, validade, quantidade, custo, moeda e fornecedor. Criar lote + movimento de entrada na mesma transacção, com chave idempotente por recepção/linha.
+- **Diagnóstico:** mapear a linha a `clinical.diagnostic_inventory_items.id`; exigir lote, validade, unidade, custo e localização de armazenamento; criar lote + movimento na mesma transacção, com chave idempotente.
+- **Armazém Geral:** mapear para artigo e localização das tabelas OT-020A, ainda ausentes no schema oficial; não duplicar o stock da Farmácia ou do Diagnóstico.
+- **Património:** manter registo unitário actual para linhas de quantidade 1; para quantidades superiores, implementar RPC transaccional de criação de vários activos, com código individual e ligação a cada unidade recebida.
+- **Contabilidade:** definir primeiro o evento de aquisição, conta de inventário/despesa, fornecedor, IVA, diário e período. A função actual de sincronização operacional cria rascunhos para facturas, pagamentos e dispensa farmacêutica, mas não contabiliza recepções de compras.
+
+### Bloqueio de homologação
+Os adaptadores de destino não devem ser ligados até existirem catálogos e localizações validados, permissões por unidade, idempotência, testes de concorrência e reconciliação de rollback. O painel de reconciliação OT-020D não deve ser apresentado como integração concluída.
