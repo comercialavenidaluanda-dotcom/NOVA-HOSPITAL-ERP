@@ -23,7 +23,7 @@ Fontes:
 |---|---|---|
 | AO-CAB | Cabinda | Cabinda |
 | AO-ZAI | Zaire | Mbanza Kongo |
-| AO- UIG | Uíge | Uíge |
+| AO-UIG | Uíge | Uíge |
 | AO-BGO | Bengo | Dande |
 | AO-LUA | Luanda | Ingombota |
 | AO-IBG | Icolo e Bengo | Catete |
