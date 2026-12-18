@@ -353,28 +353,54 @@ ALTER TABLE hospital.procurement_order_items
 CREATE OR REPLACE FUNCTION public.api_general_stock_classify_procurement_order_item(
  p_organization_id uuid,p_order_item_id uuid,p_destination_domain text,
  p_general_stock_item_id uuid DEFAULT NULL,p_general_stock_location_id uuid DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
-DECLARE oi hospital.procurement_order_items%rowtype; o hospital.procurement_orders%rowtype;
+) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,hospital,core AS $$
+DECLARE
+ oi hospital.procurement_order_items%rowtype;
+ o hospital.procurement_orders%rowtype;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
  IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
- IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'procurement.order.manage') THEN RAISE EXCEPTION 'Sem permissao para classificar a linha de compra.' USING errcode='42501'; END IF;
- IF p_destination_domain IS NULL OR p_destination_domain NOT IN ('general_stock','pharmacy','diagnostics','asset','service') THEN RAISE EXCEPTION 'Destino de recepcao invalido.' USING errcode='22023'; END IF;
- SELECT * INTO oi FROM hospital.procurement_order_items WHERE id=p_order_item_id AND organization_id=p_organization_id FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Linha de encomenda nao encontrada.' USING errcode='P0002'; END IF;
- SELECT * INTO o FROM hospital.procurement_orders WHERE id=oi.order_id AND organization_id=p_organization_id;
- IF o.status IN ('partially_received','received') OR oi.quantity_received>0 THEN RAISE EXCEPTION 'Nao e possivel alterar o destino depois de iniciada a recepcao.' USING errcode='55000'; END IF;
- IF p_destination_domain='general_stock' THEN
-  IF p_general_stock_item_id IS NULL OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_items WHERE id=p_general_stock_item_id AND organization_id=p_organization_id AND is_active) THEN RAISE EXCEPTION 'Seleccione um artigo activo do Armazem Geral.' USING errcode='22023'; END IF;
-  IF p_general_stock_location_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_general_stock_location_id AND organization_id=p_organization_id AND facility_id=oi.facility_id AND is_active) THEN RAISE EXCEPTION 'Local de stock invalido.' USING errcode='23503'; END IF;
- ELSIF p_general_stock_item_id IS NOT NULL OR p_general_stock_location_id IS NOT NULL THEN
-  RAISE EXCEPTION 'Artigo/local de stock geral so podem ser definidos para o destino general_stock.' USING errcode='22023';
+ IF NOT core.has_org_permission(p_organization_id,'inventory.general.catalog.manage') THEN
+  RAISE EXCEPTION 'Sem permissao para classificar linhas do Armazem Geral.' USING errcode='42501';
  END IF;
- UPDATE hospital.procurement_order_items SET destination_domain=p_destination_domain,general_stock_item_id=p_general_stock_item_id,general_stock_location_id=p_general_stock_location_id WHERE id=oi.id;
- RETURN jsonb_build_object('order_item_id',oi.id,'destination_domain',p_destination_domain);
+ IF p_destination_domain IS DISTINCT FROM 'general_stock' THEN
+  RAISE EXCEPTION 'Este fluxo só permite classificar para Armazém Geral; Farmácia, Diagnóstico, Património e Serviços aguardam adaptadores próprios.' USING errcode='22023';
+ END IF;
+ SELECT * INTO oi FROM hospital.procurement_order_items
+ WHERE id=p_order_item_id AND organization_id=p_organization_id FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Linha de encomenda nao encontrada.' USING errcode='P0002'; END IF;
+ SELECT * INTO o FROM hospital.procurement_orders
+ WHERE id=oi.order_id AND organization_id=p_organization_id;
+ IF NOT FOUND OR o.status<>'issued' OR oi.quantity_received>0 THEN
+  RAISE EXCEPTION 'Só é possível classificar linhas de encomendas emitidas e ainda não recebidas.' USING errcode='55000';
+ END IF;
+ IF NOT core.has_facility_department_access(
+  p_organization_id,o.facility_id,
+  (select r.department_id from hospital.procurement_requisitions r
+   where r.id=o.requisition_id and r.organization_id=p_organization_id)
+ ) THEN RAISE EXCEPTION 'Sem acesso à unidade/departamento da encomenda.' USING errcode='42501'; END IF;
+ IF p_general_stock_item_id IS NULL OR NOT EXISTS(
+  SELECT 1 FROM hospital.general_stock_items
+  WHERE id=p_general_stock_item_id AND organization_id=p_organization_id AND is_active
+ ) THEN
+  RAISE EXCEPTION 'Seleccione um artigo activo do Armazém Geral.' USING errcode='22023';
+ END IF;
+ IF p_general_stock_location_id IS NOT NULL AND NOT EXISTS(
+  SELECT 1 FROM hospital.general_stock_locations
+  WHERE id=p_general_stock_location_id AND organization_id=p_organization_id
+    AND facility_id=o.facility_id AND is_active
+    AND core.has_facility_department_access(p_organization_id,facility_id,department_id)
+ ) THEN
+  RAISE EXCEPTION 'Local de stock inválido ou sem acesso.' USING errcode='23503';
+ END IF;
+ UPDATE hospital.procurement_order_items
+ SET destination_domain='general_stock',
+     general_stock_item_id=p_general_stock_item_id,
+     general_stock_location_id=p_general_stock_location_id
+ WHERE id=oi.id AND organization_id=p_organization_id;
+ RETURN jsonb_build_object('order_item_id',oi.id,'destination_domain','general_stock');
 END $$;
-REVOKE ALL ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) FROM public,anon;
-GRANT EXECUTE ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) TO authenticated;
 
 ALTER TABLE hospital.general_stock_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hospital.general_stock_categories FORCE ROW LEVEL SECURITY;
