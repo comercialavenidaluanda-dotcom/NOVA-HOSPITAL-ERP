@@ -6,6 +6,17 @@ let state={categories:[],items:[],locations:[],lots:[],facilities:[],departments
 const fmt=v=>new Intl.NumberFormat('pt-AO',{maximumFractionDigits:3}).format(Number(v)||0);
 const val=id=>($(id)?.value||'').trim();
 const options=(rows,placeholder,fn)=>'<option value="">'+placeholder+'</option>'+rows.map(fn).join('');
+function getPendingKey(kind,id,prefix){
+ const storageKey='nova_gw_pending_'+kind+'_'+id;
+ try{const old=localStorage.getItem(storageKey);if(old)return old;const key=prefix+crypto.randomUUID();localStorage.setItem(storageKey,key);return key;}
+ catch(e){const bucket=kind==='issue'?state.pendingIssueKeys:state.pendingTransferKeys;return bucket[id]||(bucket[id]=prefix+crypto.randomUUID());}
+}
+function clearPendingKey(kind,id){
+ const storageKey='nova_gw_pending_'+kind+'_'+id;
+ try{localStorage.removeItem(storageKey);}catch(e){}
+ const bucket=kind==='issue'?state.pendingIssueKeys:state.pendingTransferKeys;delete bucket[id];
+}
+
 function renderTransferLocations(){
  const facility=val('gwTransferFacility');
  const locations=state.locations.filter(x=>facility&&x.facility_id===facility);
@@ -116,7 +127,7 @@ bindOnce('gwTransferForm','submit',async e=>{
  if(val('gwTransferSource')===val('gwTransferDestination'))throw new Error('A origem e o destino têm de ser diferentes.');
  const {data,error}=await A.supabase.rpc('api_general_stock_create_transfer',{p_organization_id:org(),p_facility_id:val('gwTransferFacility'),p_transfer_number:val('gwTransferNumber'),p_source_location_id:val('gwTransferSource'),p_destination_location_id:val('gwTransferDestination'),p_reason:val('gwTransferReason'),p_lines:[{lot_id:val('gwTransferLot'),quantity:Number(val('gwTransferQty'))}]});
  if(error)throw error;
- toast('Transferência criada em rascunho. Submeta-a para aprovação.');e.target.reset();await load();
+ toast(data?.status==='already_processed'?'Esta transferência já estava criada. Estado: '+(data.transfer_status||'registada')+'.':'Transferência criada em rascunho. Submeta-a para aprovação.');e.target.reset();await load();
 });
 bindOnce('gwRequisitions','click',async e=>{
  const b=e.target.closest('button[data-gw-req-approve],button[data-gw-req-reject],button[data-gw-issue]');if(!b)return;
@@ -135,9 +146,9 @@ bindOnce('gwRequisitions','click',async e=>{
   if(!Number.isFinite(qty)||qty<=0||qty>remaining)throw new Error('Quantidade inválida.');
   const reason=prompt('Motivo / observação da saída:','Entrega da requisição '+state.requisitions.find(r=>r.id===line.requisition_id)?.request_number);
   if(!reason||reason.trim().length<3)throw new Error('Indique um motivo válido.');
-  const key=state.pendingIssueKeys[line.id]||(state.pendingIssueKeys[line.id]='gw-issue-'+crypto.randomUUID());
+  const key=getPendingKey('issue',line.id,'gw-issue-');
   const {data:issue,error}=await A.supabase.rpc('api_general_stock_issue',{p_organization_id:org(),p_lot_id:lotId,p_quantity:qty,p_reason:reason.trim(),p_requisition_item_id:line.id,p_idempotency_key:key});
-  if(error)throw error;delete state.pendingIssueKeys[line.id];toast(issue?.status==='already_processed'?'Esta saída já estava registada.':'Saída registada e associada à requisição.');await load();
+  if(error){if(error.code)clearPendingKey('issue',line.id);throw error;}clearPendingKey('issue',line.id);toast(issue?.status==='already_processed'?'Esta saída já estava registada.':'Saída registada e associada à requisição.');await load();
  }
 });
 bindOnce('gwTransfers','click',async e=>{
@@ -146,10 +157,10 @@ bindOnce('gwTransfers','click',async e=>{
  let action,args={p_organization_id:org(),p_transfer_id:id};
  if(b.dataset.gwTransferSubmit)action='api_general_stock_submit_transfer';
  else if(b.dataset.gwTransferApprove||b.dataset.gwTransferReject){action='api_general_stock_review_transfer';args.p_decision=b.dataset.gwTransferApprove?'approve':'reject';}
- else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';const key=id+':dispatch';args.p_idempotency_key=state.pendingTransferKeys[key]||(state.pendingTransferKeys[key]='gw-dispatch-'+crypto.randomUUID());}
- else {action='api_general_stock_receive_transfer';const key=id+':receive';args.p_idempotency_key=state.pendingTransferKeys[key]||(state.pendingTransferKeys[key]='gw-receive-'+crypto.randomUUID());}
+ else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';const key=id+':dispatch';args.p_idempotency_key=getPendingKey('transfer',key,'gw-dispatch-');}
+ else {action='api_general_stock_receive_transfer';const key=id+':receive';args.p_idempotency_key=getPendingKey('transfer',key,'gw-receive-');}
  const keyName=id+':'+(b.dataset.gwTransferDispatch?'dispatch':'receive');
- const {data:result,error}=await A.supabase.rpc(action,args);if(error)throw error;delete state.pendingTransferKeys[keyName];toast(result?.status==='already_processed'?'Esta operação já estava registada.':'Operação de transferência concluída.');await load();
+ const {data:result,error}=await A.supabase.rpc(action,args);if(error){if(args.p_idempotency_key&&error.code)clearPendingKey('transfer',keyName);throw error;}if(args.p_idempotency_key)clearPendingKey('transfer',keyName);toast(result?.status==='already_processed'?'Esta operação já estava registada.':'Operação de transferência concluída.');await load();
 });
 }
 window.NOVA_GeneralWarehouseModule={render,load,bind};
