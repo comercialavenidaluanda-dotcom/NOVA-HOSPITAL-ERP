@@ -109,14 +109,22 @@ const {error:rpcError}=await A.supabase.rpc('api_create_procurement_quote',{p_or
 async function createOrder(id){try{const {error}=await A.supabase.rpc('api_create_order_from_quote',{p_organization_id:org(),p_quote_id:id,p_expected_delivery_date:null,p_payment_terms:null,p_delivery_terms:null,p_notes:null});if(error)throw error;toast('Encomenda criada em estado de rascunho.');await load();}catch(e){toast(e.message||'Falha ao criar encomenda.','error');}}
 async function approveOrder(id){try{const {error}=await A.supabase.rpc('api_approve_procurement_order',{p_organization_id:org(),p_order_id:id,p_decision:'approve',p_note:null});if(error)throw error;toast('Encomenda aprovada.');try{await issueOrderDocument(id);}catch(docError){toast('Encomenda aprovada, mas o PDF não foi emitido: '+docError.message,'error');}await load();}catch(e){toast(e.message||'Falha ao aprovar encomenda.','error');}}
 async function receiveOrder(id){try{
+const noteInput=prompt('Referência da guia de remessa ou referência interna de recepção (obrigatória):','');
+if(noteInput===null)return;
+if(noteInput.trim().length<3)throw new Error('Indique uma referência de recepção com pelo menos 3 caracteres.');
+const note=noteInput.trim().toUpperCase();
+const {data:existing,error:existingError}=await hospital().from('procurement_receipts').select('id,receipt_number,status').eq('organization_id',org()).eq('order_id',id).eq('delivery_note_reference',note).maybeSingle();
+if(existingError)throw existingError;
+if(existing){
+ toast('A referência '+note+' já corresponde à recepção '+existing.receipt_number+'. Não foram repetidos movimentos.');
+ await load();return;
+}
 const {data:items,error}=await hospital().from('procurement_order_items').select('id,quantity_ordered,quantity_received').eq('organization_id',org()).eq('order_id',id);if(error)throw error;
 const pending=(items||[]).filter(x=>Number(x.quantity_ordered)>Number(x.quantity_received));if(!pending.length)throw new Error('Não existem quantidades pendentes.');
 const received=[];
 for(const item of pending){const max=Number(item.quantity_ordered)-Number(item.quantity_received);const raw=prompt('Quantidade recebida (máx. '+max+'). Deixe vazio para ignorar esta linha:',''+max);if(raw===null||raw.trim()==='')continue;const qty=Number(raw);if(!Number.isFinite(qty)||qty<=0||qty>max)throw new Error('Quantidade inválida.');received.push({order_item_id:item.id,quantity_received:qty,condition:'good'});}
 if(!received.length)throw new Error('Não indicou quantidades para recepção.');
-const note=prompt('Referência da guia de remessa ou referência interna de recepção (obrigatória):','');
-if(note===null||note.trim().length<3)throw new Error('Indique uma referência de recepção com pelo menos 3 caracteres.');
-const {data:receipt,error:rpcError}=await A.supabase.rpc('api_receive_procurement_order',{p_organization_id:org(),p_order_id:id,p_delivery_note_reference:note.trim(),p_notes:null,p_items:received});if(rpcError)throw rpcError;
+const {data:receipt,error:rpcError}=await A.supabase.rpc('api_receive_procurement_order',{p_organization_id:org(),p_order_id:id,p_delivery_note_reference:note,p_notes:null,p_items:received});if(rpcError)throw rpcError;
 if(receipt?.status==='already_processed'){
  toast('Esta recepção já estava registada. Não foram repetidos movimentos, documentos ou registos patrimoniais.');
 }else{
@@ -125,6 +133,7 @@ if(receipt?.status==='already_processed'){
 }
 await load();
 }catch(e){toast(e.message||'Falha na recepção.','error');}}
+
 
 async function issueDocument(code,resourceType,id,content){
 const result=await A.issueDocument({p_organization_id:org(),p_document_code:code,p_patient_id:null,p_related_resource_type:resourceType,p_related_resource_id:id,p_content:content});
