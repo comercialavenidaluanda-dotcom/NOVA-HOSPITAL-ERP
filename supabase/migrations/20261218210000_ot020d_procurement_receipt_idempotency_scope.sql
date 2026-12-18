@@ -36,7 +36,10 @@ begin
     or length(btrim(p_delivery_note_reference))>120 then
   raise exception 'A referência da guia de remessa ou referência interna é obrigatória (máximo 120 caracteres).' using errcode='22023';
  end if;
- if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then
+ if p_items is null or jsonb_typeof(p_items) is distinct from 'array' then
+  raise exception 'As linhas recebidas devem ser enviadas como uma lista.' using errcode='22023';
+ end if;
+ if jsonb_array_length(p_items)=0 then
   raise exception 'Indique pelo menos uma linha recebida.' using errcode='22023';
  end if;
  if exists(
@@ -175,7 +178,9 @@ stable
 security definer
 set search_path=''
 as $function$
- select auth.uid() is not null and exists(
+ select auth.uid() is not null
+  and core.password_rotation_access_allowed()
+  and exists(
   select 1
   from hospital.procurement_orders o
   left join hospital.procurement_requisitions r
