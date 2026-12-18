@@ -40,3 +40,27 @@ A migração acrescenta um trigger de validação de transições sem alterar ta
 - A separação executor/validador é agora protegida pela migração preparada, mas ainda não está activa na base de dados oficial.
 - Não foram executados testes autenticados reais nesta sessão.
 - A UI continua dependente das permissões RLS já configuradas e da associação correcta dos utilizadores à unidade/departamento.
+
+
+## Adenda OT-015 — guarda de transições Helpdesk (18-12-2026)
+
+A migração `20261218150000_ot014_work_order_transition_guard_v1.sql` inclui também `hospital.enforce_it_support_ticket_transition_guard()`. A função é SECURITY INVOKER, tem `search_path` vazio e é chamada por trigger BEFORE UPDATE. A RLS continua a determinar quem pode gerir o ticket; o trigger limita o que pode ser alterado.
+
+### Matriz obrigatória de homologação
+| Perfil / caso | Resultado esperado |
+|---|---|
+| Solicitante cria ticket na sua unidade/departamento | Permitido por `it.support.request.create` |
+| Solicitante tenta alterar estado ou atribuição | Negado por RLS |
+| Agente autorizado assume ticket novo/triagem/reaberto | Permitido apenas para a própria conta |
+| Agente tenta atribuir o ticket a outro utilizador por update directo | Negado |
+| Agente atribuído inicia ticket | Permitido |
+| Agente atribuído resolve ticket em tratamento | Permitido, com `resolved_at` |
+| Agente fecha ticket resolvido | Permitido, com `closed_at` |
+| Agente reabre ticket fechado/resolvido | Permitido, limpando datas de resolução/fecho |
+| Ticket salta de novo directamente para fechado | Negado |
+| Alteração de assunto, descrição, solicitante, unidade ou departamento | Negada |
+| Alteração de ticket de segurança sem `it.support.security_incident.read` | Negada por RLS |
+| Cada transição válida | Evento operacional e evento de auditoria registados |
+
+### Estado de execução
+Esta adenda foi revista estaticamente contra as políticas RLS, constraints e triggers existentes no Supabase oficial. A migração ainda não foi aplicada e os casos acima ainda não foram executados com utilizadores autenticados. Não considerar homologada até evidência de cada teste.
