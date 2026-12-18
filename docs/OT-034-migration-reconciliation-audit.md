@@ -73,3 +73,27 @@ Os dois ficheiros foram recuperados e lidos directamente do GitHub. Não foram c
 ### Decisão
 
 Os dois ficheiros são **candidatos recuperados**, não migrações aprovadas. Permanecem bloqueados até confirmação de backup, leitura do histórico Supabase, comparação com o esquema actual e ensaios em ambiente isolado.
+
+
+## Inventário de branches e PRs relacionados — 2026-12-18
+
+A pesquisa de branches encontrou trabalho adicional do Armazém Geral distribuído por branches separadas. Foram localizados os seguintes PRs:
+
+| PR | Conteúdo | Estado observado |
+|---|---|---|
+| #65 | OT-020A — catálogo, localizações e recepção | Aberto, Draft |
+| #73 | OT-020B — inventário físico e ajustes (rebased) | Aberto, Draft; mergeability não confirmada |
+| #74 | OT-020C — documentos PDF do Armazém Geral (rebased) | Aberto, Draft |
+| #75 | OT-020D — integração/reconciliação de compras (rebased) | Aberto, Draft |
+
+Foram também localizados PRs anteriores #67, #68 e #69, fechados e em Draft, bem como branches de trabalho para OT-020A/B/C/D. Os PRs rebased devem ser tratados como candidatos de continuação; não presumir que estejam prontos para integração apenas por estarem abertos.
+
+Foi identificado o PR #58 para OT-014/OT-015 (Manutenção e Helpdesk), aberto em Draft, com alterações de interface e migração preparada, mas não aplicada ao Supabase. O PR #51 contém trabalho de base e interface para os mesmos módulos e também permanece em Draft. Estes elementos demonstram que há trabalho versionado fora da `main`; não demonstram que esteja operacional em produção.
+
+### Próxima sequência segura
+
+1. Comparar os PRs OT-020A/B/C/D e detectar ficheiros repetidos, dependências e alterações divergentes ao mesmo módulo.
+2. Verificar a árvore completa e o estado dos workflows de validação em cada branch antes de propor uma integração consolidada.
+3. Fazer revisão SQL e de RLS, com prioridade às migrações OT-020A e OT-020 de optimização de políticas.
+4. Recuperar e validar as migrações OT-014/OT-015 separadamente, sem misturar com OT-020.
+5. Manter todos os PRs em Draft até validação funcional e segurança num ambiente isolado.
