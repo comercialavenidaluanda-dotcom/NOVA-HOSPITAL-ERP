@@ -29,6 +29,7 @@ begin
  end if;
  if p_session_id is null or p_organization_id is null or p_patient_id is null
     or p_clinic_id is null or p_professional_id is null or p_started_at is null
+    or p_session_type is null
     or nullif(btrim(coalesce(p_clinical_note,'')),'') is null
     or p_session_type not in ('individual','family','group','parent_guidance','multidisciplinary')
     or (p_ended_at is not null and p_ended_at<p_started_at)
