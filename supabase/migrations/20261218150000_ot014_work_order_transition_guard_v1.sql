@@ -45,6 +45,13 @@ begin
         raise exception 'Só o técnico atribuído pode iniciar esta ordem.'
           using errcode = '42501';
       end if;
+    elsif old.status = 'waiting_parts' and new.status = 'in_progress' then
+      if old.assigned_to is distinct from v_uid
+         or not core.has_org_permission(old.organization_id, 'maintenance.work_order.execute')
+         or not core.has_facility_department_access(old.organization_id, old.facility_id, old.department_id) then
+        raise exception 'Só o técnico atribuído pode retomar esta ordem.'
+          using errcode = '42501';
+      end if;
     elsif old.status in ('in_progress','waiting_parts') and new.status = 'waiting_parts' then
       if old.assigned_to is distinct from v_uid
          or not core.has_org_permission(old.organization_id, 'maintenance.work_order.execute')
