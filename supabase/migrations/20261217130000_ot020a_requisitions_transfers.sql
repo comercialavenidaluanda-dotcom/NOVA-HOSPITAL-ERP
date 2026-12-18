@@ -15,6 +15,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_submit_requisition(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE rq hospital.general_stock_requisitions%rowtype; n integer;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sessao obrigatoria.' USING errcode='42501'; END IF;
  SELECT * INTO rq FROM hospital.general_stock_requisitions
  WHERE id=p_requisition_id AND organization_id=p_organization_id FOR UPDATE;
@@ -41,6 +43,8 @@ SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE rq hospital.general_stock_requisitions%rowtype; x jsonb; ri hospital.general_stock_requisition_items%rowtype;
  v_qty numeric; n integer:=0;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.requisition.approve') THEN
   RAISE EXCEPTION 'Sem permissao para rever requisicoes.' USING errcode='42501';
  END IF;
@@ -157,6 +161,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_submit_transfer(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; n integer;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage') THEN
   RAISE EXCEPTION 'Sem permissao para submeter transferencias.' USING errcode='42501';
  END IF;
@@ -182,6 +188,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_review_transfer(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; i hospital.general_stock_transfer_items%rowtype; l hospital.general_stock_lots%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage') THEN
   RAISE EXCEPTION 'Sem permissao para rever transferencias.' USING errcode='42501';
  END IF;
@@ -213,6 +221,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_dispatch_transfer(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; i hospital.general_stock_transfer_items%rowtype; l hospital.general_stock_lots%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage') THEN
   RAISE EXCEPTION 'Sem permissao para expedir transferencias.' USING errcode='42501';
  END IF;
@@ -246,6 +256,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_receive_transfer(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; i hospital.general_stock_transfer_items%rowtype; l hospital.general_stock_lots%rowtype; new_lot uuid;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage') THEN
   RAISE EXCEPTION 'Sem permissao para receber transferencias.' USING errcode='42501';
  END IF;
@@ -287,6 +299,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_transfer(
 SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE t hospital.general_stock_transfers%rowtype; x jsonb; l hospital.general_stock_lots%rowtype; qty numeric; n integer:=0;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.transfer.manage')
  OR NOT core.has_facility_department_access(p_organization_id,p_facility_id,NULL) THEN
   RAISE EXCEPTION 'Sem permissao para criar transferencia nesta unidade.' USING errcode='42501';
