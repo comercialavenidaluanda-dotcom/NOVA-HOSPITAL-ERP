@@ -2,10 +2,23 @@
 'use strict';
 const A=window.NOVA_ERP_API;if(!A)throw new Error('NOVA ERP bridge indisponível.');
 const $=A.$,esc=A.esc,toast=A.toast,org=()=>A.org(),h=()=>A.supabase.schema('hospital'),c=()=>A.supabase.schema('core');
-let state={categories:[],items:[],locations:[],lots:[],facilities:[],departments:[],orderItems:[],receipts:[],requisitions:[],requisitionItems:[],transfers:[],transferItems:[]};
+let state={categories:[],items:[],locations:[],lots:[],facilities:[],departments:[],orderItems:[],receipts:[],requisitions:[],requisitionItems:[],transfers:[],transferItems:[],pendingIssueKeys:{},pendingTransferKeys:{}};
 const fmt=v=>new Intl.NumberFormat('pt-AO',{maximumFractionDigits:3}).format(Number(v)||0);
 const val=id=>($(id)?.value||'').trim();
 const options=(rows,placeholder,fn)=>'<option value="">'+placeholder+'</option>'+rows.map(fn).join('');
+function renderTransferLocations(){
+ const facility=val('gwTransferFacility');
+ const locations=state.locations.filter(x=>facility&&x.facility_id===facility);
+ const html=options(locations,'Seleccione localização',x=>'<option value="'+esc(x.id)+'">'+esc(x.location_code)+' · '+esc(x.location_name)+'</option>');
+ $('gwTransferSource').innerHTML=html;$('gwTransferDestination').innerHTML=html;
+ renderTransferLots();
+}
+function renderTransferLots(){
+ const source=val('gwTransferSource');
+ const lots=state.lots.filter(x=>x.location_id===source&&x.status==='available'&&Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine)>0);
+ $('gwTransferLot').innerHTML=options(lots,'Seleccione lote disponível',x=>'<option value="'+esc(x.id)+'">'+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'Artigo')+' · '+esc(x.lot_number||'Sem lote')+' · disponível '+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</option>');
+}
+
 function render(){
 return A.pageHead('Armazém Geral','Materiais de consumo institucional, expediente, limpeza, rouparia, informática consumível e peças de manutenção. Medicamentos, reagentes e activos permanecem nos seus módulos próprios.')+
 '<div class="grid" id="gwKpis"></div><div class="panel"><div class="toolbar"><button class="btn btn-outline" id="gwRefresh" type="button">Actualizar</button><span class="small muted">Stock geral · dados da instituição · AOA</span></div><div id="gwStatus" class="notice">A carregar dados do armazém…</div></div>'+
@@ -30,8 +43,7 @@ $('gwReqFacility').innerHTML=options(state.facilities,'Seleccione unidade',x=>'<
 $('gwTransferFacility').innerHTML=options(state.facilities,'Seleccione unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
 $('gwReqDepartment').innerHTML=options(state.departments,'Seleccione departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
 $('gwReqItem').innerHTML=options(state.items.filter(x=>x.is_active),'Seleccione artigo',x=>'<option value="'+esc(x.id)+'">'+esc(x.sku)+' · '+esc(x.item_name)+' ('+esc(x.unit_of_measure)+')</option>');
-$('gwTransferSource').innerHTML=loc;$('gwTransferDestination').innerHTML=loc;
-$('gwTransferLot').innerHTML=options(state.lots.filter(x=>x.status==='available'&&Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine)>0),'Seleccione lote disponível',x=>'<option value="'+esc(x.id)+'">'+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'Artigo')+' · '+esc(x.lot_number||'Sem lote')+' · disponível '+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</option>');
+renderTransferLocations();
 
 $('gwDepartment').innerHTML=options(state.departments,'Sem departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
 const loc=options(state.locations,'Seleccione localização',x=>'<option value="'+esc(x.id)+'">'+esc(x.location_code)+' · '+esc(x.location_name)+'</option>');
@@ -80,6 +92,8 @@ bindOnce('gwLocationForm','submit',async e=>{e.preventDefault();const {error}=aw
 bindOnce('gwClassifyForm','submit',async e=>{e.preventDefault();const domain=val('gwDestination');const {error}=await A.supabase.rpc('api_general_stock_classify_procurement_order_item',{p_organization_id:org(),p_order_item_id:val('gwOrderItem'),p_destination_domain:domain,p_general_stock_item_id:domain==='general_stock'?val('gwClassifiedItem'):null,p_general_stock_location_id:domain==='general_stock'?val('gwClassifiedLocation')||null:null});if(error)throw toast(error.message,'error');toast('Destino da linha de compra actualizado.');await load();});
 bindOnce('gwReceiptForm','submit',async e=>{e.preventDefault();const {error}=await A.supabase.rpc('api_general_stock_receive_procurement_receipt',{p_organization_id:org(),p_receipt_item_id:val('gwReceiptItem'),p_destination_location_id:val('gwReceiptLocation'),p_lot_number:val('gwLotNumber')||null,p_expiry_date:val('gwExpiry')||null,p_unit_cost:Number(val('gwUnitCost')||0)});if(error)throw toast(error.message,'error');toast('Recepção integrada no Armazém Geral.');e.target.reset();await load();});
 bindOnce('gwSearch','input',()=>{const q=val('gwSearch').toLowerCase();document.querySelectorAll('#gwStockList tbody tr').forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(q));});
+bindOnce('gwTransferFacility','change',renderTransferLocations);
+bindOnce('gwTransferSource','change',renderTransferLots);
 
 bindOnce('gwReqForm','submit',async e=>{
  e.preventDefault();
@@ -117,8 +131,9 @@ bindOnce('gwRequisitions','click',async e=>{
   if(!Number.isFinite(qty)||qty<=0||qty>remaining)throw new Error('Quantidade inválida.');
   const reason=prompt('Motivo / observação da saída:','Entrega da requisição '+state.requisitions.find(r=>r.id===line.requisition_id)?.request_number);
   if(!reason||reason.trim().length<3)throw new Error('Indique um motivo válido.');
-  const {error}=await A.supabase.rpc('api_general_stock_issue',{p_organization_id:org(),p_lot_id:lotId,p_quantity:qty,p_reason:reason.trim(),p_requisition_item_id:line.id,p_idempotency_key:'gw-issue-'+crypto.randomUUID()});
-  if(error)throw error;toast('Saída registada e associada à requisição.');await load();
+  const key=state.pendingIssueKeys[line.id]||(state.pendingIssueKeys[line.id]='gw-issue-'+crypto.randomUUID());
+  const {data:issue,error}=await A.supabase.rpc('api_general_stock_issue',{p_organization_id:org(),p_lot_id:lotId,p_quantity:qty,p_reason:reason.trim(),p_requisition_item_id:line.id,p_idempotency_key:key});
+  if(error)throw error;delete state.pendingIssueKeys[line.id];toast(issue?.status==='already_processed'?'Esta saída já estava registada.':'Saída registada e associada à requisição.');await load();
  }
 });
 bindOnce('gwTransfers','click',async e=>{
@@ -127,9 +142,10 @@ bindOnce('gwTransfers','click',async e=>{
  let action,args={p_organization_id:org(),p_transfer_id:id};
  if(b.dataset.gwTransferSubmit)action='api_general_stock_submit_transfer';
  else if(b.dataset.gwTransferApprove||b.dataset.gwTransferReject){action='api_general_stock_review_transfer';args.p_decision=b.dataset.gwTransferApprove?'approve':'reject';}
- else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';args.p_idempotency_key='gw-dispatch-'+crypto.randomUUID();}
- else {action='api_general_stock_receive_transfer';args.p_idempotency_key='gw-receive-'+crypto.randomUUID();}
- const {error}=await A.supabase.rpc(action,args);if(error)throw error;toast('Operação de transferência concluída.');await load();
+ else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';const key=id+':dispatch';args.p_idempotency_key=state.pendingTransferKeys[key]||(state.pendingTransferKeys[key]='gw-dispatch-'+crypto.randomUUID());}
+ else {action='api_general_stock_receive_transfer';const key=id+':receive';args.p_idempotency_key=state.pendingTransferKeys[key]||(state.pendingTransferKeys[key]='gw-receive-'+crypto.randomUUID());}
+ const keyName=id+':'+(b.dataset.gwTransferDispatch?'dispatch':'receive');
+ const {data:result,error}=await A.supabase.rpc(action,args);if(error)throw error;delete state.pendingTransferKeys[keyName];toast(result?.status==='already_processed'?'Esta operação já estava registada.':'Operação de transferência concluída.');await load();
 });
 }
 window.NOVA_GeneralWarehouseModule={render,load,bind};
