@@ -1,7 +1,7 @@
 # OT-020D — Auditoria estática dos contratos existentes
 
 ## Fonte e método
-Inspecção estática do `index.html` e de `general-warehouse-module.js` na branch `feat/ot020c-warehouse-documents`, em 17-12-2026. Esta auditoria não substitui a leitura do schema vivo, das migrações completas, das políticas RLS nem dos corpos das funções no Supabase.
+Inspecção estática do código e leitura read-only do schema/corpos das funções no projecto Supabase oficial, em 18-12-2026. Não foram aplicadas migrações, executadas escritas nem criados dados.
 
 ## Evidência confirmada no código
 
@@ -58,3 +58,32 @@ Não acrescentar ainda RPCs ou tabelas de integração. Primeiro obter os corpos
 
 ## Bloqueio
 O conector Supabase do projecto oficial devolveu erro de permissões. A inspecção do schema vivo e os testes SQL reais permanecem bloqueados. Nenhuma alteração foi aplicada na base de dados.
+
+
+## Evidência adicional do Supabase oficial (read-only, 18-12-2026)
+
+### Compras centrais
+As tabelas `hospital.procurement_orders`, `hospital.procurement_order_items`, `hospital.procurement_receipts` e `hospital.procurement_receipt_items` existem. No schema vivo, `hospital.procurement_order_items` contém `asset_id`, mas ainda NÃO contém `destination_domain`, `general_stock_item_id`, `general_stock_location_id`, `pharmacy_medication_id` ou `diagnostic_item_id`. As sete tabelas `hospital.general_stock_*` propostas em OT-020A também não existem no projecto oficial. Logo, as migrações OT-020A/B/C continuam por aplicar.
+
+### Recepção central
+O corpo de `public.api_receive_procurement_order(uuid,uuid,text,text,jsonb)` foi inspeccionado. A função cria uma recepção confirmada e incrementa quantidades, mas não recebe chave de idempotência. A tabela `hospital.procurement_receipts` não tem unicidade sobre `delivery_note_reference`. Se uma recepção parcial for repetida após uma resposta perdida, o mesmo payload pode voltar a criar uma recepção e incrementar a linha enquanto ainda existir quantidade pendente. Este é um bloqueio de integridade: a integração não deve invocar esta RPC automaticamente até existir chave idempotente validada no servidor e teste de repetição/concor­rência.
+
+### Farmácia
+Existe `pharmacy.receive_purchase_order_item` (SECURITY DEFINER, search_path fixo), exposta por `public.api_pharmacy_receive_purchase_order_item`. O corpo opera sobre `pharmacy.purchase_orders` e `pharmacy.purchase_order_items`, não sobre `hospital.procurement_orders` / `hospital.procurement_order_items`. Não é, portanto, um adaptador directo para a compra central. Não recebe chave de idempotência; uma repetição pode criar novo lote e aumentar a quantidade recebida enquanto a encomenda farmacêutica ainda estiver parcialmente aberta. É necessário definir o mapeamento entre linhas de compra centrais e catálogo farmacêutico e acrescentar idempotência antes de ligar os dois fluxos.
+
+### Diagnóstico
+Existe `clinical.record_diagnostic_stock_movement` (SECURITY INVOKER). Exige um `diagnostic_inventory_lots` já existente, altera `quantity_available` e cria movimento; não cria o artigo/lote de recepção e não recebe chave de idempotência. A integração precisa de um adaptador transaccional que valide mapeamento de artigo, localização, lote, validade, fornecedor e quantidades, crie o lote e registe o movimento na mesma transacção, com idempotência.
+
+### Património
+Existe `public.api_register_received_procurement_asset`. A função liga-se directamente a `hospital.procurement_order_items`, exige recepção confirmada, quantidade encomendada e recebida exactamente igual a 1, `asset_id IS NULL`, e permissões `procurement.receipt.manage` + `maintenance.asset.manage`. Cria `hospital.fixed_assets`, regista evento patrimonial e actualiza `asset_id` na linha de compra. Este é o único adaptador de destino central observado nesta auditoria; continua a exigir teste autenticado e validação de unidade/departamento/segregação de funções.
+
+### Contabilidade
+O schema `accounting` tem contas, diários, lançamentos, mapeamentos operacionais e fluxos de regularização de pagamentos. A pesquisa de funções não encontrou RPC específica de recepção de compras/contas a pagar; as funções identificadas são de regularização de pagamentos e reconciliação. Não criar lançamentos directamente nem usar uma RPC de liquidação como substituto de contabilização de aquisição. É necessário definir o evento contabilístico de aquisição, documento fornecedor, contas de inventário/despesa/impostos/fornecedor e workflow de aprovação.
+
+## Bloqueios actualizados
+1. A migração de OT-020A/B/C não foi aplicada; o schema vivo ainda não tem as tabelas nem colunas de encaminhamento propostas.
+2. A RPC central de recepção não é idempotente para repetições parciais.
+3. O fluxo Farmácia usa encomendas próprias e não está ligado às encomendas centrais; também não é idempotente.
+4. O fluxo Diagnóstico só movimenta lotes existentes e não implementa recepção central.
+5. Património tem adaptador para unidades individuais (quantidade 1), mas falta testar o percurso e as excepções.
+6. Não foi identificado adaptador de aquisição para Contabilidade.
