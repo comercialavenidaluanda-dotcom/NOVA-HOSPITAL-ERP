@@ -23,7 +23,8 @@ begin
   if new.assigned_to is distinct from old.assigned_to then
     if not core.has_org_permission(old.organization_id, 'maintenance.work_order.assign')
        or not core.has_facility_department_access(old.organization_id, old.facility_id, old.department_id)
-       or new.status not in ('approved','assigned') then
+       or new.status not in ('approved','assigned')
+       or new.assigned_to is distinct from v_uid then
       raise exception 'Sem autorização para alterar a atribuição desta ordem.'
         using errcode = '42501';
     end if;
@@ -33,7 +34,7 @@ begin
     if old.status = 'approved' and new.status = 'assigned' then
       if not core.has_org_permission(old.organization_id, 'maintenance.work_order.assign')
          or not core.has_facility_department_access(old.organization_id, old.facility_id, old.department_id)
-         or new.assigned_to is null then
+         or new.assigned_to is distinct from v_uid then
         raise exception 'É necessária permissão de atribuição e um técnico designado.'
           using errcode = '42501';
       end if;
@@ -82,6 +83,12 @@ begin
       raise exception 'Transição de estado não permitida: % -> %.', old.status, new.status
         using errcode = '23514';
     end if;
+  end if;
+
+  if old.status in ('completed','validated')
+     and new.resolution_summary is distinct from old.resolution_summary then
+    raise exception 'O resumo técnico fica bloqueado após a conclusão da ordem.'
+      using errcode = '42501';
   end if;
 
   if new.validated_by is distinct from old.validated_by
