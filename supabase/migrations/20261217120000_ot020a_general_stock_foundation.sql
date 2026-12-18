@@ -401,6 +401,8 @@ BEGIN
  WHERE id=oi.id AND organization_id=p_organization_id;
  RETURN jsonb_build_object('order_item_id',oi.id,'destination_domain','general_stock');
 END $$;
+REVOKE ALL ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) FROM public,anon;
+GRANT EXECUTE ON FUNCTION public.api_general_stock_classify_procurement_order_item(uuid,uuid,text,uuid,uuid) TO authenticated;
 
 ALTER TABLE hospital.general_stock_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hospital.general_stock_categories FORCE ROW LEVEL SECURITY;
