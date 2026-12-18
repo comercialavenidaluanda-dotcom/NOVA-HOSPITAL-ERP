@@ -61,3 +61,31 @@ Não aplicar estes ficheiros novamente. A ausência de correspondência nominal 
 6. Manter toda a recuperação em arquivo e revisão por Pull Request; não executar replay automático.
 
 **Estado:** reconciliação documental em curso; bloqueada para aplicação/sincronização de migrações.
+
+
+## Actualização após recuperação dos payloads — 2026-12-18
+
+Foi possível consultar, em modo apenas de leitura, a coluna `statements` do ledger `supabase_migrations.schema_migrations` no projecto correcto e exportar os **299 payloads SQL** que ainda não estavam nos 82 ficheiros SQL individuais do arquivo histórico.
+
+- 82 migrações preservadas como ficheiros `.sql` individuais.
+- 299 migrações preservadas no ficheiro `recovery/migration-ledger/sql-archive/remote-statements-export-2026-12-18.jsonl`, uma linha JSON por migração, mantendo `version`, `name` e o array original `statements`.
+- Total preservado: **381 de 381 payloads do ledger actual**.
+- O bundle tem 1 661 634 caracteres e foi validado por leitura posterior; contém 299 registos.
+
+### Comparação de conteúdo dos 56 pares com versão divergente
+
+Comparação exacta entre o SQL remoto arquivado e o ficheiro correspondente na `main`:
+
+- **25** pares: conteúdo SQL exactamente igual.
+- **2** pares: conteúdo igual após remover apenas espaços em branco no início/fim.
+- **29** pares: conteúdo SQL diferente, mesmo tendo o mesmo nome.
+
+Conclusão: a divergência de versão não é apenas renumeração em todos os casos. Os 29 pares com conteúdo diferente exigem revisão individual; não renomear nem substituir automaticamente. Os dois pares com diferença apenas de espaços devem ser tratados como equivalentes de conteúdo, mantendo-se a versão original do ledger no arquivo.
+
+### Estado actualizado
+
+- Os 381 payloads originais do ledger estão preservados no branch de auditoria.
+- A recuperação é arquivo histórico, não uma instrução de replay.
+- Os quatro ficheiros exclusivos da `main` continuam sem correspondência nominal no ledger; não foram aplicados.
+- SHA-256 por ficheiro, análise dos quatro ficheiros exclusivos, validação de backup recuperável e revisão independente continuam pendentes.
+- Não houve qualquer escrita no Supabase, merge na `main` ou deploy Vercel.
