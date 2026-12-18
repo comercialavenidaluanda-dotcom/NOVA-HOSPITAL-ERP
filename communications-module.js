@@ -75,17 +75,13 @@
     comm.from('announcement_reads').select('announcement_id').eq('organization_id',org()).eq('user_id',current),
     hasPermission('communications.send').catch(()=>false),
     hasPermission('communications.announce').catch(()=>false),
-    db().schema('core').from('organization_memberships').select('user_id').eq('organization_id',org()).eq('membership_status','active').limit(250)
+    comm.rpc('list_directory',{p_organization_id:org()})
    ]);
    for(const result of [messages,announcements,reads,members])if(result.error)throw result.error;
    state.messages=messages.data||[];state.announcements=announcements.data||[];state.readAnnouncementIds=new Set((reads.data||[]).map(x=>x.announcement_id));state.canSend=canSend;state.canAnnounce=canAnnounce;
-   const ids=[...new Set([...(members.data||[]).map(x=>x.user_id),...state.messages.flatMap(x=>[x.sender_user_id,x.recipient_user_id])].filter(Boolean))];
    state.profiles={};
-   if(ids.length){
-    const p=await db().schema('core').from('user_profiles').select('user_id,full_name,preferred_name').in('user_id',ids);
-    if(!p.error)(p.data||[]).forEach(x=>state.profiles[x.user_id]=x.preferred_name||x.full_name||'Utilizador');
-   }
-   state.recipients=(members.data||[]).filter(x=>x.user_id!==current).map(x=>({user_id:x.user_id,name:state.profiles[x.user_id]||('Utilizador '+x.user_id.slice(0,8))}));
+   (members.data||[]).forEach(x=>state.profiles[x.user_id]=x.display_name||'Utilizador');
+   state.recipients=(members.data||[]).map(x=>({user_id:x.user_id,name:x.display_name||('Utilizador '+x.user_id.slice(0,8))}));
    if($('comMessageNotice')){$('comMessageNotice').className='notice';$('comMessageNotice').textContent='Mensagens carregadas. A lista está limitada aos últimos 100 registos da sua conta.';}
    if($('comAnnouncementNotice'))$('comAnnouncementNotice').textContent='Comunicados publicados e autorizados para a instituição activa.';
    paint();
