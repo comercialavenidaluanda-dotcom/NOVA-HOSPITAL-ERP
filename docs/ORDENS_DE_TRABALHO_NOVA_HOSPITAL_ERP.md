@@ -246,3 +246,37 @@
 | 2026-11-12 | OT-001 | Pré-visualização de limpeza criada, sem eliminação | audit.preview_test_data_cleanup(uuid) |
 | 2026-11-12 | OT-002 | Entrada de urgência sem marcação corrigida e testada; fila mostra triagem pendente | reception_visits + api_get_reception_queue; profissional habilitado pendente |\n| 2026-11-12 | OT-003 | Estruturas LIS de amostras e RIS de estudos de imagem criadas com RLS, escopo institucional e índices | migrations `ot003_lis_specimen_and_ris_imaging_workflow`, `ot003_split_diagnostic_permissions_and_fk_indexes` e `ot003_index_diagnostic_workflow_actors`; RLS, triggers e teste de associação correcta/incorreta concluídos em transacção revertida |\n| 2026-11-12 | OT-003 | Interface do painel diagnóstico ampliada com registo e listagem de amostras e estudos RIS | commit `ea4c06af4b1442e1b0711ff39e982c77f103c353`; deployment de produção `READY` no commit `70d0c93eeeb62949c3cc81a8e49ce2216aaf4d45`; testes funcionais com sessão autenticada ainda pendentes |
 
+
+
+## OT-023 — Comunicação institucional
+
+**Estado:** Implementação inicial em branch de desenvolvimento; migração e homologação pendentes.  
+**Prioridade:** Alta.
+
+### Âmbito
+- Caixa de mensagens internas entre membros activos da mesma instituição.
+- Comunicados institucionais com prioridade normal, importante ou urgente.
+- Confirmação de leitura de mensagens e comunicados.
+- Permissões distintas para consultar, enviar e publicar.
+- Isolamento multi-instituição através de RLS e validação de destinatário activo.
+- Histórico de mensagens próprias e comunicados publicados.
+
+### Entregáveis desta fase
+- Interface web `communications-module.js`, integrada na navegação institucional.
+- SQL de implementação em `docs/operations/OT-023-institutional-communications.sql`, ainda não aplicado.
+- Permissões `communications.read`, `communications.send` e `communications.announce`.
+- Mensagens limitadas ao remetente e destinatário; comunicados visíveis aos membros da organização.
+- Sem anexos e sem utilização para dados clínicos identificáveis.
+
+### Critérios de aceitação pendentes
+- Gerar a migração com Supabase CLI e aplicar primeiro num ambiente de teste.
+- Validar RLS, FORCE RLS, permissões e isolamento entre duas organizações.
+- Testar envio, recepção, confirmação de leitura e publicação com perfis reais.
+- Confirmar acesso ao directório de membros activos e comportamento quando a conta não tem permissão.
+- Testar em telemóvel e desktop; só depois integrar em produção.
+
+### OT-008 — complemento de segurança
+- Centro de auditoria existente mantém consulta condicionada por `audit.read` e registos append-only.
+- Interface passa a apresentar o nível de autenticação, factores MFA verificados e expiração da sessão actual, quando disponibilizados pelo Supabase Auth.
+- Permite terminar a sessão apenas neste dispositivo.
+- Gestão/revogação de outras sessões, imposição institucional de MFA e teste formal de isolamento multi-instituição continuam pendentes; não são declarados concluídos.
