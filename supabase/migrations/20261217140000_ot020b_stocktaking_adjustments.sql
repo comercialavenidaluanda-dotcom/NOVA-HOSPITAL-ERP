@@ -8,6 +8,15 @@ VALUES
  ('inventory.general.return.manage','inventory','Registar devolucoes de materiais ao Armazem Geral.')
 ON CONFLICT (permission_code) DO NOTHING;
 
+INSERT INTO core.role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM core.roles r
+JOIN core.permissions p ON p.permission_code IN (
+ 'inventory.general.count.manage','inventory.general.count.approve',
+ 'inventory.general.quarantine.manage','inventory.general.return.manage'
+)
+WHERE r.role_key IN ('warehouse_manager','group_owner','institution_admin','hospital_admin')
+ON CONFLICT(role_id,permission_id) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS hospital.general_stock_counts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL,
