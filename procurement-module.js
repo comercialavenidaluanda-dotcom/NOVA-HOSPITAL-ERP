@@ -129,7 +129,7 @@ if(receipt?.status==='already_processed'){
  toast('Esta recepção já estava registada. Não foram repetidos movimentos, documentos ou registos patrimoniais.');
 }else{
  toast('Recepção registada.');try{await issueReceiptDocument(receipt.id);}catch(docError){toast('Recepção guardada, mas o auto PDF não foi emitido: '+docError.message,'error');}
- for(const line of received){const item=state.orderItems.find(x=>x.id===line.order_item_id);if(item&&confirm('Registar "'+item.item_description+'" como bem patrimonial?')){try{await registerReceivedAsset(item);}catch(assetError){toast('Recepção concluída; não foi possível registar o bem patrimonial: '+assetError.message,'error');}}}
+ for(const line of received){const item=state.orderItems.find(x=>x.id===line.order_item_id);if(!item)continue;if(Number(item.quantity_ordered)!==1||Number(line.quantity_received)!==1){toast('A linha "'+item.item_description+'" tem mais de uma unidade. Para património individual, divida a encomenda em linhas unitárias antes da recepção.','error');continue;}if(item.asset_id)continue;if(confirm('Registar "'+item.item_description+'" como bem patrimonial?')){try{await registerReceivedAsset(item);}catch(assetError){toast('Recepção concluída; não foi possível registar o bem patrimonial: '+assetError.message,'error');}}}
 }
 await load();
 }catch(e){toast(e.message||'Falha na recepção.','error');}}
