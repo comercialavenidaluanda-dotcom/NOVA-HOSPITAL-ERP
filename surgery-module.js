@@ -84,6 +84,11 @@ async function createSurgicalCase(e){
 async function transitionSurgeryCase(id,next){
  const row=surgeryWorkspaceData.cases.find(x=>x.id===id);if(!row)throw new Error('Processo cirúrgico não encontrado.');
  if(next==='scheduled'&&(!row.theatre_id||!row.scheduled_at))throw new Error('Para agendar, indique sala e data/hora. Edite os dados antes de agendar.');
+ if(next==='in_progress'){
+  const pending=[['consent_confirmed','Consentimento informado'],['patient_identity_confirmed','Confirmação da identidade do paciente'],['surgical_site_marked','Marcação do local cirúrgico'],['allergy_reviewed','Revisão de alergias'],['fasting_confirmed','Confirmação do jejum']].filter(([key])=>row[key]!==true).map(([,label])=>label);
+  if(row.blood_products_required===true&&row.blood_products_available!==true)pending.push('Disponibilidade dos hemoderivados necessários');
+  if(pending.length)throw new Error('Não é possível iniciar o acto cirúrgico. Checklist por concluir: '+pending.join('; ')+'.');
+ }
  const r=await A.supabase.schema('hospital').from('surgical_cases').update({status:next}).eq('id',id).eq('organization_id',org()).select('id').single();if(r.error)throw r.error;
  toast('Estado actualizado: '+surgeryStatusLabel(next)+'.');await loadSurgeryWorkspace();
 }
