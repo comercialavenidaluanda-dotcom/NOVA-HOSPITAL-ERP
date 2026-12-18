@@ -31,7 +31,7 @@ A().supabase.schema('documents').from('document_templates').select('document_cod
 D().from('professional_clinics').select('professional_id,clinic_id').eq('organization_id',O()).eq('status','active'),
 D().from('professional_services').select('professional_id,clinic_id,service_id').eq('organization_id',O()).eq('status','active')
 ]);
-for(let i=0;i<4;i++)if(q[i].error)throw q[i].error;
+for(const i of [0,1,2,3,5,6])if(q[i].error)throw q[i].error;
 S.clinics=q[0].data||[];S.patients=q[1].data||[];S.professionals=q[2].data||[];S.services=q[3].data||[];S.professionalClinics=q[5].data||[];S.professionalServices=q[6].data||[];
 S.templates=q[4].error?[]:(q[4].data||[]).filter(x=>x.template_config?.module_key==='psychology'||/PSICOLOG/i.test(x.document_code+' '+x.display_name));
 status(q[4].error?'Catálogo documental sem acesso de leitura.':'');
