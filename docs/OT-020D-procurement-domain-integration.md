@@ -95,3 +95,7 @@ F. Manter Draft até aprovação técnica e validação Supabase/Vercel.
 - A interface pede a referência antes de recalcular quantidades pendentes e consulta a recepção existente antes de iniciar; assim, um retry após perda de resposta não cria movimentos duplicados.
 - A migração também aplica âmbito por unidade/departamento nas políticas RLS de recepções e itens, através de funções SECURITY DEFINER que apenas devolvem um booleano de acesso. A API de recepção valida o mesmo âmbito.
 - Esta migração NÃO está aplicada ao Supabase oficial. Os testes de repetição, concorrência, isolamento por unidade e rollback continuam obrigatórios em ambiente isolado.
+
+
+### Património — limitação do registo unitário
+A função existente `api_register_received_procurement_asset` exige que a linha da encomenda tenha quantidade encomendada e recebida exactamente igual a 1. A interface foi corrigida para não oferecer registo patrimonial individual em linhas com múltiplas unidades; informa o utilizador de que deve separar os equipamentos em linhas unitárias. A extensão para registo em lote de vários activos exige uma operação transaccional própria e permanece pendente.
