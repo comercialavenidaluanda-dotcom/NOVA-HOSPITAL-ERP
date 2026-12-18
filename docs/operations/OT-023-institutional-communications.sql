@@ -2,6 +2,7 @@
 -- Tabelas isoladas por organização; mensagens individuais e comunicados.
 create schema if not exists communications;
 grant usage on schema communications to authenticated;
+revoke all on schema communications from anon, public;
 
 create table if not exists communications.announcements (
  id uuid primary key default gen_random_uuid(),
@@ -80,6 +81,7 @@ where r.status='active'
  and p.permission_code='communications.announce'
 on conflict do nothing;
 
+revoke all on communications.announcements, communications.announcement_reads, communications.messages from anon, public;
 grant select,insert on communications.announcements to authenticated;
 grant select,insert on communications.announcement_reads to authenticated;
 grant select,insert on communications.messages to authenticated;
@@ -90,6 +92,7 @@ create policy announcements_select_member on communications.announcements
  for select to authenticated
  using (
   core.is_org_member(organization_id)
+  and core.has_org_permission(organization_id,'communications.read')
   and (
    (status='published' and (published_at is null or published_at <= now()) and (expires_at is null or expires_at > now()))
    or core.has_org_permission(organization_id,'communications.announce')
@@ -104,7 +107,8 @@ create policy announcements_insert_manager on communications.announcements
 
 create policy announcement_reads_select_self on communications.announcement_reads
  for select to authenticated
- using (user_id=(select auth.uid()) and core.is_org_member(organization_id));
+ using (user_id=(select auth.uid()) and core.is_org_member(organization_id)
+ and core.has_org_permission(organization_id,'communications.read'));
 create policy announcement_reads_insert_self on communications.announcement_reads
  for insert to authenticated
  with check (
@@ -115,6 +119,7 @@ create policy announcement_reads_insert_self on communications.announcement_read
    where a.id=announcement_reads.announcement_id
     and a.organization_id=announcement_reads.organization_id
     and a.status='published'
+    and (a.published_at is null or a.published_at <= now())
     and (a.expires_at is null or a.expires_at > now())
   )
  );
@@ -123,6 +128,7 @@ create policy messages_select_participant on communications.messages
  for select to authenticated
  using (
   core.is_org_member(organization_id)
+  and core.has_org_permission(organization_id,'communications.read')
   and ((sender_user_id=(select auth.uid())) or (recipient_user_id=(select auth.uid())))
 );
 create policy messages_insert_sender on communications.messages
