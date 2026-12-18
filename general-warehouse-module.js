@@ -99,13 +99,17 @@ bindOnce('gwReqForm','submit',async e=>{
  e.preventDefault();
  const facility=val('gwReqFacility'),department=val('gwReqDepartment'),item=state.items.find(x=>x.id===val('gwReqItem'));
  if(!item)throw new Error('Seleccione um artigo válido.');
- const {data:rq,error}=await h().from('general_stock_requisitions').insert({organization_id:org(),facility_id:facility,department_id:department,request_number:val('gwReqNumber'),priority:val('gwReqPriority'),purpose:val('gwReqPurpose'),requested_for:val('gwReqDate')||null}).select('*').single();
+ const qty=Number(val('gwReqQty'));
+ if(!Number.isFinite(qty)||qty<=0)throw new Error('Indique uma quantidade válida.');
+ const {data:req,error}=await A.supabase.rpc('api_general_stock_create_requisition',{
+  p_organization_id:org(),p_facility_id:facility,p_department_id:department,
+  p_request_number:val('gwReqNumber'),p_priority:val('gwReqPriority'),
+  p_purpose:val('gwReqPurpose'),p_item_id:item.id,p_quantity:qty,
+  p_requested_for:val('gwReqDate')||null,p_notes:null
+ });
  if(error)throw error;
- const {error:lineError}=await h().from('general_stock_requisition_items').insert({organization_id:org(),facility_id:facility,requisition_id:rq.id,item_id:item.id,quantity_requested:Number(val('gwReqQty')),unit_of_measure:item.unit_of_measure,notes:null});
- if(lineError)throw new Error('A requisição ficou guardada em rascunho, mas não foi possível gravar a linha: '+lineError.message);
- const {error:submitError}=await A.supabase.rpc('api_general_stock_submit_requisition',{p_organization_id:org(),p_requisition_id:rq.id});
- if(submitError)throw new Error('A requisição foi guardada, mas não foi submetida: '+submitError.message);
- toast('Requisição criada e submetida.');e.target.reset();await load();
+ toast(req?.status==='already_processed'?'Esta requisição já estava submetida.':'Requisição criada e submetida.');
+ e.target.reset();await load();
 });
 bindOnce('gwTransferForm','submit',async e=>{
  e.preventDefault();
