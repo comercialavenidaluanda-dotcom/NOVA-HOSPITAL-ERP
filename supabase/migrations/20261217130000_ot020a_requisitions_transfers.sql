@@ -3,9 +3,14 @@
 BEGIN;
 
 INSERT INTO core.permissions(permission_code,domain,description) VALUES
- ('inventory.general.transfer.manage','inventory','Criar, aprovar, expedir e receber transferencias entre armazens.'),
- ('inventory.general.stocktake.manage','inventory','Registar e aprovar contagens fisicas do Armazem Geral.')
+ ('inventory.general.transfer.manage','inventory','Criar, aprovar, expedir e receber transferencias entre armazens.')
 ON CONFLICT (permission_code) DO NOTHING;
+
+INSERT INTO core.role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM core.roles r
+JOIN core.permissions p ON p.permission_code='inventory.general.transfer.manage'
+WHERE r.role_key IN ('warehouse_manager','group_owner','institution_admin','hospital_admin')
+ON CONFLICT(role_id,permission_id) DO NOTHING;
 
 -- Requisition lifecycle is performed through RPCs so status and quantities cannot be
 -- promoted by a direct table update. Existing RLS remains in force.
