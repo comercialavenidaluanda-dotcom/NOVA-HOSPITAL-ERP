@@ -540,7 +540,8 @@ BEGIN
     OR nullif(trim(coalesce(p_request_number,'')),'') IS NULL
     OR length(trim(coalesce(p_purpose,'')))<3
     OR p_quantity IS NULL OR p_quantity<=0
-    OR p_priority NOT IN ('low','normal','high','critical') THEN
+    OR p_priority IS NULL OR p_priority NOT IN ('low','normal','high','critical')
+    OR length(trim(p_request_number))>60 OR length(trim(p_purpose))>500 THEN
   RAISE EXCEPTION 'Dados da requisicao invalidos.' USING errcode='22023';
  END IF;
  SELECT * INTO it FROM hospital.general_stock_items
