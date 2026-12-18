@@ -2,7 +2,7 @@
 'use strict';
 const A=window.NOVA_ERP_API;if(!A)throw new Error('NOVA ERP bridge indisponível.');
 const $=A.$,esc=A.esc,toast=A.toast,org=()=>A.org(),h=()=>A.supabase.schema('hospital'),c=()=>A.supabase.schema('core');
-let state={categories:[],items:[],locations:[],lots:[],facilities:[],departments:[],orderItems:[],receipts:[]};
+let state={categories:[],items:[],locations:[],lots:[],facilities:[],departments:[],orderItems:[],receipts:[],requisitions:[],requisitionItems:[],transfers:[],transferItems:[]};
 const fmt=v=>new Intl.NumberFormat('pt-AO',{maximumFractionDigits:3}).format(Number(v)||0);
 const val=id=>($(id)?.value||'').trim();
 const options=(rows,placeholder,fn)=>'<option value="">'+placeholder+'</option>'+rows.map(fn).join('');
@@ -14,6 +14,7 @@ return A.pageHead('Armazém Geral','Materiais de consumo institucional, expedien
 '<section class="panel"><h2>Armazéns e localizações</h2><form id="gwLocationForm"><div class="form-grid"><div class="field"><label>Unidade hospitalar *</label><select id="gwFacility" required></select></div><div class="field"><label>Departamento (opcional)</label><select id="gwDepartment"></select></div><div class="field"><label>Código *</label><input id="gwLocationCode" required maxlength="40"></div><div class="field"><label>Nome *</label><input id="gwLocationName" required maxlength="160"></div><div class="field"><label>Tipo</label><select id="gwLocationType"><option value="central">Armazém central</option><option value="unit">Armazém da unidade</option><option value="department">Armazém departamental</option><option value="quarantine">Quarentena</option></select></div></div><button class="btn btn-primary">Criar localização</button></form><div id="gwLocations"></div></section>'+
 '<section class="panel"><h2>Classificar linhas de encomenda</h2><p class="small muted">Cada linha deve ser encaminhada para Armazém Geral, Farmácia, Diagnóstico, Património ou Serviço antes da recepção.</p><div id="gwOrderItems"></div><form id="gwClassifyForm"><div class="form-grid"><div class="field"><label>Linha de encomenda *</label><select id="gwOrderItem" required></select></div><div class="field"><label>Destino *</label><select id="gwDestination"><option value="general_stock">Armazém Geral</option><option value="pharmacy">Farmácia</option><option value="diagnostics">Diagnóstico</option><option value="asset">Património</option><option value="service">Serviço</option></select></div><div class="field"><label>Artigo do Armazém Geral</label><select id="gwClassifiedItem"></select></div><div class="field"><label>Local de destino</label><select id="gwClassifiedLocation"></select></div></div><button class="btn btn-primary">Guardar classificação</button></form></section>'+
 '<section class="panel"><h2>Recepção de compras para stock geral</h2><p class="small muted">Só são recebidas linhas confirmadas, classificadas para stock geral e em boas condições. A operação cria o lote e o movimento de entrada.</p><form id="gwReceiptForm"><div class="form-grid"><div class="field"><label>Linha de recepção *</label><select id="gwReceiptItem" required></select></div><div class="field"><label>Armazém de destino *</label><select id="gwReceiptLocation" required></select></div><div class="field"><label>Número do lote</label><input id="gwLotNumber" maxlength="100"></div><div class="field"><label>Validade</label><input id="gwExpiry" type="date"></div><div class="field"><label>Custo unitário (AOA)</label><input id="gwUnitCost" type="number" min="0" step="0.01" value="0"></div></div><button class="btn btn-primary">Confirmar entrada no Armazém Geral</button></form></section>'+
+'<div class="grid"><section class="panel"><h2>Requisições internas</h2><p class="small muted">Pedidos dos serviços, com aprovação e entrega controlada por lote.</p><form id="gwReqForm"><div class="form-grid"><div class="field"><label>Unidade *</label><select id="gwReqFacility" required></select></div><div class="field"><label>Departamento *</label><select id="gwReqDepartment" required></select></div><div class="field"><label>Número *</label><input id="gwReqNumber" required maxlength="60"></div><div class="field"><label>Prioridade</label><select id="gwReqPriority"><option value="normal">Normal</option><option value="low">Baixa</option><option value="high">Alta</option><option value="critical">Crítica</option></select></div><div class="field"><label>Finalidade *</label><input id="gwReqPurpose" required minlength="3" maxlength="500"></div><div class="field"><label>Artigo *</label><select id="gwReqItem" required></select></div><div class="field"><label>Quantidade *</label><input id="gwReqQty" type="number" min="0.001" step="0.001" required></div><div class="field"><label>Data pretendida</label><input id="gwReqDate" type="date"></div></div><button class="btn btn-primary">Criar e submeter requisição</button></form><div id="gwRequisitions"></div></section><section class="panel"><h2>Transferências entre armazéns</h2><p class="small muted">Transferências dentro da mesma unidade. A expedição reduz o lote de origem e a recepção cria o movimento no destino.</p><form id="gwTransferForm"><div class="form-grid"><div class="field"><label>Unidade *</label><select id="gwTransferFacility" required></select></div><div class="field"><label>Número *</label><input id="gwTransferNumber" required maxlength="60"></div><div class="field"><label>Origem *</label><select id="gwTransferSource" required></select></div><div class="field"><label>Destino *</label><select id="gwTransferDestination" required></select></div><div class="field"><label>Lote de origem *</label><select id="gwTransferLot" required></select></div><div class="field"><label>Quantidade *</label><input id="gwTransferQty" type="number" min="0.001" step="0.001" required></div><div class="field"><label>Motivo *</label><input id="gwTransferReason" required minlength="3" maxlength="500"></div></div><button class="btn btn-primary">Criar transferência</button></form><div id="gwTransfers"></div></section></div>'+
 '<section class="panel"><h2>Posição de stock</h2><div class="toolbar"><input id="gwSearch" type="search" placeholder="Pesquisar por SKU, artigo ou código de barras"></div><div id="gwStockList"></div></section>'+
 '<section class="panel"><h2>Histórico de movimentos</h2><div id="gwMovements"></div></section>';
 }
@@ -25,6 +26,13 @@ $('gwStatus').textContent='Dados carregados. Não são criados saldos iniciais a
 $('gwCategoryList').innerHTML=state.categories.length?'<ul>'+state.categories.map(x=>'<li>'+esc(x.category_code)+' — '+esc(x.category_name)+'</li>').join('')+'</ul>':'<div class="empty">Sem categorias. Crie a primeira categoria.</div>';
 $('gwItemCategory').innerHTML=options(state.categories.filter(x=>x.is_active),'Seleccione categoria',x=>'<option value="'+esc(x.id)+'">'+esc(x.category_name)+'</option>');
 $('gwFacility').innerHTML=options(state.facilities,'Seleccione unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
+$('gwReqFacility').innerHTML=options(state.facilities,'Seleccione unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
+$('gwTransferFacility').innerHTML=options(state.facilities,'Seleccione unidade',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
+$('gwReqDepartment').innerHTML=options(state.departments,'Seleccione departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
+$('gwReqItem').innerHTML=options(state.items.filter(x=>x.is_active),'Seleccione artigo',x=>'<option value="'+esc(x.id)+'">'+esc(x.sku)+' · '+esc(x.item_name)+' ('+esc(x.unit_of_measure)+')</option>');
+$('gwTransferSource').innerHTML=loc;$('gwTransferDestination').innerHTML=loc;
+$('gwTransferLot').innerHTML=options(state.lots.filter(x=>x.status==='available'&&Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine)>0),'Seleccione lote disponível',x=>'<option value="'+esc(x.id)+'">'+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'Artigo')+' · '+esc(x.lot_number||'Sem lote')+' · disponível '+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</option>');
+
 $('gwDepartment').innerHTML=options(state.departments,'Sem departamento',x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>');
 const loc=options(state.locations,'Seleccione localização',x=>'<option value="'+esc(x.id)+'">'+esc(x.location_code)+' · '+esc(x.location_name)+'</option>');
 $('gwClassifiedItem').innerHTML=options(state.items.filter(x=>x.is_active),'Seleccione artigo',x=>'<option value="'+esc(x.id)+'">'+esc(x.sku)+' · '+esc(x.item_name)+'</option>');
@@ -35,12 +43,15 @@ $('gwOrderItem').innerHTML=options(orderLines,'Seleccione linha de encomenda',x=
 table('gwOrderItems',['Encomenda','Artigo','Quantidade','Destino','Artigo stock'],orderLines.map(x=>'<tr><td>'+esc(state.ordersById?.[x.order_id]?.order_number||'—')+'</td><td>'+esc(x.item_description)+'</td><td>'+fmt(x.quantity_ordered)+'</td><td>'+esc(x.destination_domain||'service')+'</td><td>'+esc(state.items.find(i=>i.id===x.general_stock_item_id)?.item_name||'—')+'</td></tr>'),'Não existem linhas de encomenda pendentes.');
 const receiptLines=state.receiptItems.filter(x=>x.condition==='good'&&state.receiptsById?.[x.receipt_id]?.status==='confirmed'&&state.orderItemsById?.[x.order_item_id]?.destination_domain==='general_stock'&&!state.movements.some(m=>m.source_type==='procurement_receipt_item'&&m.source_line_id===x.id));
 $('gwReceiptItem').innerHTML=options(receiptLines,'Seleccione linha recebida',x=>'<option value="'+esc(x.id)+'">'+esc(state.orderItemsById?.[x.order_item_id]?.item_description||'Artigo')+' · '+fmt(x.quantity_received)+' · '+esc(state.receiptsById?.[x.receipt_id]?.receipt_number||'')+'</option>');
+
+table('gwRequisitions',['Número','Serviço','Finalidade','Estado','Prioridade','Acções'],state.requisitions.map(r=>{const lines=state.requisitionItems.filter(x=>x.requisition_id===r.id);const a=r.status==='submitted'?'<button class="btn btn-outline" data-gw-req-approve="'+esc(r.id)+'">Aprovar</button> <button class="btn btn-outline" data-gw-req-reject="'+esc(r.id)+'">Rejeitar</button>':(r.status==='approved'||r.status==='partially_fulfilled')?lines.map(x=>'<button class="btn btn-outline" data-gw-issue="'+esc(x.id)+'">Entregar '+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'artigo')+'</button>').join(' '):'—';return '<tr><td>'+esc(r.request_number)+'</td><td>'+esc(state.departments.find(d=>d.id===r.department_id)?.name||'—')+'</td><td>'+esc(r.purpose)+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.priority)+'</td><td>'+a+'</td></tr>';}),'Ainda não existem requisições.');
+table('gwTransfers',['Número','Origem','Destino','Estado','Acções'],state.transfers.map(t=>{let a='—';if(t.status==='draft')a='<button class="btn btn-outline" data-gw-transfer-submit="'+esc(t.id)+'">Submeter</button>';if(t.status==='submitted')a='<button class="btn btn-outline" data-gw-transfer-approve="'+esc(t.id)+'">Aprovar</button> <button class="btn btn-outline" data-gw-transfer-reject="'+esc(t.id)+'">Rejeitar</button>';if(t.status==='approved')a='<button class="btn btn-outline" data-gw-transfer-dispatch="'+esc(t.id)+'">Expedir</button>';if(t.status==='dispatched')a='<button class="btn btn-outline" data-gw-transfer-receive="'+esc(t.id)+'">Confirmar recepção</button>';return '<tr><td>'+esc(t.transfer_number)+'</td><td>'+esc(state.locations.find(l=>l.id===t.source_location_id)?.location_name||'—')+'</td><td>'+esc(state.locations.find(l=>l.id===t.destination_location_id)?.location_name||'—')+'</td><td>'+esc(t.status)+'</td><td>'+a+'</td></tr>';}),'Ainda não existem transferências.');
 const lots=state.lots.map(l=>({...l,item:state.items.find(i=>i.id===l.item_id),location:state.locations.find(z=>z.id===l.location_id)}));
 table('gwStockList',['SKU','Artigo','Localização','Lote','Validade','Quantidade','Reservado','Disponível','Estado'],lots.map(x=>'<tr><td>'+esc(x.item?.sku||'—')+'</td><td>'+esc(x.item?.item_name||'—')+'</td><td>'+esc(x.location?.location_name||'—')+'</td><td>'+esc(x.lot_number||'—')+'</td><td>'+esc(x.expiry_date||'—')+'</td><td>'+fmt(x.quantity_on_hand)+'</td><td>'+fmt(x.quantity_reserved)+'</td><td>'+fmt(Number(x.quantity_on_hand)-Number(x.quantity_reserved)-Number(x.quantity_quarantine))+'</td><td>'+esc(x.status)+'</td></tr>'),'Sem saldo registado. O stock só aparece após recepção confirmada.');
 table('gwMovements',['Data','Artigo','Tipo','Quantidade','Motivo','Actor'],state.movements.slice(0,100).map(x=>'<tr><td>'+esc(new Date(x.occurred_at).toLocaleString('pt-AO'))+'</td><td>'+esc(state.items.find(i=>i.id===x.item_id)?.item_name||'—')+'</td><td>'+esc(x.movement_type)+'</td><td>'+fmt(x.quantity_delta)+'</td><td>'+esc(x.reason||'—')+'</td><td>'+esc(x.actor_user_id?'Utilizador registado':'—')+'</td></tr>'),'Ainda não existem movimentos.');
 }
 async function load(){
-const [cats,items,locs,lots,movs,fac,dep,orders,orderItems,receipts,receiptItems]=await Promise.all([
+const [cats,items,locs,lots,movs,fac,dep,orders,orderItems,receipts,receiptItems,requisitions,requisitionItems,transfers,transferItems]=await Promise.all([
 h().from('general_stock_categories').select('*').eq('organization_id',org()).order('category_name'),
 h().from('general_stock_items').select('*').eq('organization_id',org()).order('item_name'),
 h().from('general_stock_locations').select('*').eq('organization_id',org()).eq('is_active',true).order('location_name'),
@@ -51,10 +62,14 @@ c().from('departments').select('id,name,facility_id').eq('organization_id',org()
 h().from('procurement_orders').select('id,order_number,status').eq('organization_id',org()).in('status',['issued','partially_received']),
 h().from('procurement_order_items').select('*').eq('organization_id',org()).limit(500),
 h().from('procurement_receipts').select('id,receipt_number,status').eq('organization_id',org()).eq('status','confirmed'),
-h().from('procurement_receipt_items').select('*').eq('organization_id',org()).limit(1000)
+h().from('procurement_receipt_items').select('*').eq('organization_id',org()).limit(1000),
+h().from('general_stock_requisitions').select('*').eq('organization_id',org()).order('created_at',{ascending:false}).limit(200),
+h().from('general_stock_requisition_items').select('*').eq('organization_id',org()).limit(1000),
+h().from('general_stock_transfers').select('*').eq('organization_id',org()).order('created_at',{ascending:false}).limit(200),
+h().from('general_stock_transfer_items').select('*').eq('organization_id',org()).limit(1000)
 ]);
-for(const [name,r] of Object.entries({cats,items,locs,lots,movs,fac,dep,orders,orderItems,receipts,receiptItems}))if(r.error)throw new Error(name+': '+r.error.message);
-state.categories=cats.data||[];state.items=items.data||[];state.locations=locs.data||[];state.lots=lots.data||[];state.movements=movs.data||[];state.facilities=fac.data||[];state.departments=dep.data||[];state.ordersById=Object.fromEntries((orders.data||[]).map(x=>[x.id,x]));state.orderItems=orderItems.data||[];state.orderItemsById=Object.fromEntries(state.orderItems.map(x=>[x.id,x]));state.receiptsById=Object.fromEntries((receipts.data||[]).map(x=>[x.id,x]));state.receiptItems=receiptItems.data||[];renderData();
+for(const [name,r] of Object.entries({cats,items,locs,lots,movs,fac,dep,orders,orderItems,receipts,receiptItems,requisitions,requisitionItems,transfers,transferItems}))if(r.error)throw new Error(name+': '+r.error.message);
+state.categories=cats.data||[];state.items=items.data||[];state.locations=locs.data||[];state.lots=lots.data||[];state.movements=movs.data||[];state.facilities=fac.data||[];state.departments=dep.data||[];state.ordersById=Object.fromEntries((orders.data||[]).map(x=>[x.id,x]));state.orderItems=orderItems.data||[];state.orderItemsById=Object.fromEntries(state.orderItems.map(x=>[x.id,x]));state.receiptsById=Object.fromEntries((receipts.data||[]).map(x=>[x.id,x]));state.receiptItems=receiptItems.data||[];state.requisitions=requisitions.data||[];state.requisitionItems=requisitionItems.data||[];state.transfers=transfers.data||[];state.transferItems=transferItems.data||[];renderData();
 }
 function bindOnce(id,event,fn){const el=$(id);if(!el||el.dataset.bound==='1')return;el.dataset.bound='1';el.addEventListener(event,e=>Promise.resolve(fn(e)).catch(err=>toast(err?.message||'Falha na operação do Armazém Geral','error')));}
 function bind(){
@@ -65,6 +80,57 @@ bindOnce('gwLocationForm','submit',async e=>{e.preventDefault();const {error}=aw
 bindOnce('gwClassifyForm','submit',async e=>{e.preventDefault();const domain=val('gwDestination');const {error}=await A.supabase.rpc('api_general_stock_classify_procurement_order_item',{p_organization_id:org(),p_order_item_id:val('gwOrderItem'),p_destination_domain:domain,p_general_stock_item_id:domain==='general_stock'?val('gwClassifiedItem'):null,p_general_stock_location_id:domain==='general_stock'?val('gwClassifiedLocation')||null:null});if(error)throw toast(error.message,'error');toast('Destino da linha de compra actualizado.');await load();});
 bindOnce('gwReceiptForm','submit',async e=>{e.preventDefault();const {error}=await A.supabase.rpc('api_general_stock_receive_procurement_receipt',{p_organization_id:org(),p_receipt_item_id:val('gwReceiptItem'),p_destination_location_id:val('gwReceiptLocation'),p_lot_number:val('gwLotNumber')||null,p_expiry_date:val('gwExpiry')||null,p_unit_cost:Number(val('gwUnitCost')||0)});if(error)throw toast(error.message,'error');toast('Recepção integrada no Armazém Geral.');e.target.reset();await load();});
 bindOnce('gwSearch','input',()=>{const q=val('gwSearch').toLowerCase();document.querySelectorAll('#gwStockList tbody tr').forEach(tr=>tr.hidden=!tr.textContent.toLowerCase().includes(q));});
+
+bindOnce('gwReqForm','submit',async e=>{
+ e.preventDefault();
+ const facility=val('gwReqFacility'),department=val('gwReqDepartment'),item=state.items.find(x=>x.id===val('gwReqItem'));
+ if(!item)throw new Error('Seleccione um artigo válido.');
+ const {data:rq,error}=await h().from('general_stock_requisitions').insert({organization_id:org(),facility_id:facility,department_id:department,request_number:val('gwReqNumber'),priority:val('gwReqPriority'),purpose:val('gwReqPurpose'),requested_for:val('gwReqDate')||null}).select('*').single();
+ if(error)throw error;
+ const {error:lineError}=await h().from('general_stock_requisition_items').insert({organization_id:org(),facility_id:facility,requisition_id:rq.id,item_id:item.id,quantity_requested:Number(val('gwReqQty')),unit_of_measure:item.unit_of_measure,notes:null});
+ if(lineError)throw new Error('A requisição ficou guardada em rascunho, mas não foi possível gravar a linha: '+lineError.message);
+ const {error:submitError}=await A.supabase.rpc('api_general_stock_submit_requisition',{p_organization_id:org(),p_requisition_id:rq.id});
+ if(submitError)throw new Error('A requisição foi guardada, mas não foi submetida: '+submitError.message);
+ toast('Requisição criada e submetida.');e.target.reset();await load();
+});
+bindOnce('gwTransferForm','submit',async e=>{
+ e.preventDefault();
+ if(val('gwTransferSource')===val('gwTransferDestination'))throw new Error('A origem e o destino têm de ser diferentes.');
+ const {data,error}=await A.supabase.rpc('api_general_stock_create_transfer',{p_organization_id:org(),p_facility_id:val('gwTransferFacility'),p_transfer_number:val('gwTransferNumber'),p_source_location_id:val('gwTransferSource'),p_destination_location_id:val('gwTransferDestination'),p_reason:val('gwTransferReason'),p_lines:[{lot_id:val('gwTransferLot'),quantity:Number(val('gwTransferQty'))}]});
+ if(error)throw error;
+ toast('Transferência criada em rascunho. Submeta-a para aprovação.');e.target.reset();await load();
+});
+bindOnce('gwRequisitions','click',async e=>{
+ const b=e.target.closest('button[data-gw-req-approve],button[data-gw-req-reject],button[data-gw-issue]');if(!b)return;
+ if(b.dataset.gwReqApprove||b.dataset.gwReqReject){
+  const id=b.dataset.gwReqApprove||b.dataset.gwReqReject,approve=!!b.dataset.gwReqApprove;
+  const lines=state.requisitionItems.filter(x=>x.requisition_id===id).map(x=>({item_id:x.id,quantity_approved:approve?Number(x.quantity_requested):0}));
+  const {error}=await A.supabase.rpc('api_general_stock_review_requisition',{p_organization_id:org(),p_requisition_id:id,p_decision:approve?'approve':'reject',p_lines:approve?lines:[]});
+  if(error)throw error;toast(approve?'Requisição aprovada.':'Requisição rejeitada.');await load();return;
+ }
+ if(b.dataset.gwIssue){
+  const line=state.requisitionItems.find(x=>x.id===b.dataset.gwIssue);if(!line)throw new Error('Linha de requisição não encontrada.');
+  const lotOptions=state.lots.filter(l=>l.item_id===line.item_id&&l.facility_id===line.facility_id&&l.status==='available'&&Number(l.quantity_on_hand)-Number(l.quantity_reserved)-Number(l.quantity_quarantine)>0);
+  if(!lotOptions.length)throw new Error('Não existe lote disponível para este artigo nesta unidade.');
+  const lotId=lotOptions[0].id,remaining=Number(line.quantity_approved)-Number(line.quantity_fulfilled);
+  const qty=Number(prompt('Quantidade a entregar (máximo '+remaining+'):',String(remaining)));
+  if(!Number.isFinite(qty)||qty<=0||qty>remaining)throw new Error('Quantidade inválida.');
+  const reason=prompt('Motivo / observação da saída:','Entrega da requisição '+state.requisitions.find(r=>r.id===line.requisition_id)?.request_number);
+  if(!reason||reason.trim().length<3)throw new Error('Indique um motivo válido.');
+  const {error}=await A.supabase.rpc('api_general_stock_issue',{p_organization_id:org(),p_lot_id:lotId,p_quantity:qty,p_reason:reason.trim(),p_requisition_item_id:line.id,p_idempotency_key:'gw-issue-'+crypto.randomUUID()});
+  if(error)throw error;toast('Saída registada e associada à requisição.');await load();
+ }
+});
+bindOnce('gwTransfers','click',async e=>{
+ const b=e.target.closest('button[data-gw-transfer-submit],button[data-gw-transfer-approve],button[data-gw-transfer-reject],button[data-gw-transfer-dispatch],button[data-gw-transfer-receive]');if(!b)return;
+ const id=b.dataset.gwTransferSubmit||b.dataset.gwTransferApprove||b.dataset.gwTransferReject||b.dataset.gwTransferDispatch||b.dataset.gwTransferReceive;
+ let action,args={p_organization_id:org(),p_transfer_id:id};
+ if(b.dataset.gwTransferSubmit)action='api_general_stock_submit_transfer';
+ else if(b.dataset.gwTransferApprove||b.dataset.gwTransferReject){action='api_general_stock_review_transfer';args.p_decision=b.dataset.gwTransferApprove?'approve':'reject';}
+ else if(b.dataset.gwTransferDispatch){action='api_general_stock_dispatch_transfer';args.p_idempotency_key='gw-dispatch-'+crypto.randomUUID();}
+ else {action='api_general_stock_receive_transfer';args.p_idempotency_key='gw-receive-'+crypto.randomUUID();}
+ const {error}=await A.supabase.rpc(action,args);if(error)throw error;toast('Operação de transferência concluída.');await load();
+});
 }
 window.NOVA_GeneralWarehouseModule={render,load,bind};
 })();
