@@ -134,8 +134,8 @@ create policy messages_insert_sender on communications.messages
   and exists (
    select 1 from core.organization_memberships m
    join core.user_profiles p on p.user_id=m.user_id and p.status='active'
-   where m.organization_id=communications.messages.organization_id
-    and m.user_id=communications.messages.recipient_user_id
+   where m.organization_id=messages.organization_id
+    and m.user_id=messages.recipient_user_id
     and m.membership_status='active'
   )
 );
