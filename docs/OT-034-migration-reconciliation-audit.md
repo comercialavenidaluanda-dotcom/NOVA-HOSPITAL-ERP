@@ -171,3 +171,51 @@ Não integrar estes PRs individualmente em `main` sem consolidar os ficheiros pa
 3. Consolidar OT-020A/B/C/D numa única sequência coerente, preservando a ordem A → B → C → D e removendo duplicações de ficheiros, sem apagar funcionalidades.
 4. Tratar OT-014/OT-015 num fluxo de homologação separado.
 5. Não aplicar SQL em produção até existir backup confirmado, validação integral de SQL, ensaios em ambiente isolado e autorização específica.
+
+
+## Correcção da cadeia OT-020 e verificação dos checks — 2026-12-18
+
+A consulta detalhada aos metadados dos PRs confirmou a cadeia exacta e corrige a referência anterior à extensão de requisições/transferências:
+
+| PR | Branch head | Branch base | Mergeability actual |
+|---|---|---|---|
+| #65 | `feat/ot020-general-warehouse-foundation` | `main` | true |
+| #72 | `fix/ot020a-operations-rebased` | `feat/ot020-general-warehouse-foundation` | true |
+| #73 | `fix/ot020b-stocktaking-rebased` | `fix/ot020a-operations-rebased` | false no estado devolvido nesta consulta |
+| #74 | `fix/ot020c-documents-rebased` | `fix/ot020b-stocktaking-rebased` | true |
+| #75 | `fix/ot020d-procurement-integration-rebased` | `fix/ot020c-documents-rebased` | true |
+
+O PR #72 é a versão rebased da extensão de requisições e transferências (o PR anterior #66 foi fechado). O PR #73 depende do #72; o #74 depende do #73; e o #75 depende do #74. O PR #65 é a fundação da cadeia.
+
+### Ficheiros por PR (lista actual)
+
+- #65: workflow de validação estática, `general-warehouse-module.js`, `index.html`, migração de fundação e migração de optimização de RLS de Procurement.
+- #72: `general-warehouse-module.js`, migração de requisições/transferências e migração de hardening da idempotência de saída.
+- #73: `general-warehouse-module.js` e migração de inventário físico/ajustes.
+- #74: `general-warehouse-module.js`, `index.html` e migração de modelos documentais.
+- #75: três documentos de integração/auditoria, `general-warehouse-module.js`, `procurement-module.js` e migração de idempotência/escopo de recepções.
+
+### CI e previews
+
+A consulta aos commits actuais encontrou:
+- #65: workflow `OT-020 static validation` concluído com sucesso; job `JavaScript syntax check` concluído com sucesso.
+- #72: workflow `OT-020 static validation` concluído com sucesso; job `JavaScript syntax check` concluído com sucesso.
+- #73: **sem workflow run associado ao SHA actual** `39dd9bcb42d9767fe6ef7c1c55e3e673430a2dec`. Existe comentário anterior a reportar sucesso para outro SHA, mas esse resultado não valida o commit actual. O status Vercel está success, o que só confirma o preview/build, não a sintaxe/CI.
+- #74: workflow `OT-020 static validation` concluído com sucesso; job `JavaScript syntax check` concluído com sucesso.
+- #75: workflow `OT-020 static validation` concluído com sucesso; job `JavaScript syntax check` concluído com sucesso.
+
+Os cinco previews Vercel reportaram status success nos commits consultados. Isso não prova execução de SQL, funcionamento de RPCs, RLS, isolamento multi-instituição, nem comportamento no browser com sessões autenticadas.
+
+### Gate de Supabase confirmado nos comentários do PR #65
+
+A revisão read-only mais recente documentada no PR #65 informa que as sete tabelas `general_stock_*` ainda não existem no Supabase oficial. Logo, a fundação OT-020A não está instalada no projecto de produção, apesar de os previews estarem READY e dos checks JavaScript terem sucesso. Não iniciar a homologação funcional de #72–#75 contra produção nem assumir que a cadeia está disponível.
+
+O PR #75 documenta também que a fila de reconciliação é apenas de acompanhamento: não efectua ainda recepções transaccionais em Farmácia/Diagnóstico, criação de activos no Património ou lançamentos contabilísticos. A migração de idempotência de recepção existente no branch deve ser revista como alteração à recepção de Compras central, não confundida com os adaptadores de domínio que continuam pendentes.
+
+### Decisão actualizada
+
+- A cadeia correcta é #65 → #72 → #73 → #74 → #75.
+- O #73 necessita de novo check CI no SHA actual e de resolver/confirmar a condição de mergeability reportada.
+- Não há evidência de instalação da OT-020A no Supabase oficial; manter todas as migrações bloqueadas.
+- Não considerar OT-020D integração transaccional completa dos domínios destino.
+- Manter os cinco PRs em Draft e não fazer merge nem deploy de produção.
