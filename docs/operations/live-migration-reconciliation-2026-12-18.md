@@ -89,3 +89,14 @@ Conclusão: a divergência de versão não é apenas renumeração em todos os c
 - Os quatro ficheiros exclusivos da `main` continuam sem correspondência nominal no ledger; não foram aplicados.
 - SHA-256 por ficheiro, análise dos quatro ficheiros exclusivos, validação de backup recuperável e revisão independente continuam pendentes.
 - Não houve qualquer escrita no Supabase, merge na `main` ou deploy Vercel.
+
+
+### Análise dos quatro ficheiros exclusivos da main
+
+Foi feita comparação de conteúdo contra os 381 payloads SQL preservados e uma consulta read-only ao catálogo PostgreSQL:
+
+- `20261129140000_ot005_nursing_care_plan_tenant_scope_hardening.sql`: o conteúdo corresponde, após remover whitespace exterior, ao payload remoto `20261129140310_ot005_nursing_care_plan_tenant_scope_hardening_v1`. É uma duplicação/alias de nome e versão, não deve ser reaplicada.
+- Os três ficheiros financeiros (`finance_customer_search_security_invoker`, `finance_correction_drafts`, `finance_correction_issue`) não têm correspondência exacta nem após remoção de whitespace em nenhum dos 381 payloads do ledger.
+- Apesar disso, o catálogo vivo confirma que os efeitos/objetos principais desses ficheiros estão presentes: funções de pesquisa interna e RPC pública, colunas e constraints de documentos de correcção, função interna de finalização e políticas de enfermagem. Isto não prova que os três ficheiros da `main` tenham sido executados exactamente como estão; apenas confirma que os objectos existem no estado actual.
+
+**Decisão de segurança:** manter os quatro ficheiros sem replay. Para os três financeiros, comparar definições actuais (`pg_get_functiondef`), constraints e permissões com o SQL da `main` antes de classificar a origem como resolvida.
