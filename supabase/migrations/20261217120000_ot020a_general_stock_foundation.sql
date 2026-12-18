@@ -11,6 +11,166 @@ INSERT INTO core.permissions(permission_code,domain,description) VALUES
  ('inventory.general.requisition.approve','inventory','Aprovar requisicoes internas de materiais gerais.')
 ON CONFLICT (permission_code) DO NOTHING;
 
+-- Seed least-privilege warehouse roles for existing and future institutions.
+CREATE OR REPLACE FUNCTION core.seed_general_stock_role_permissions()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+DECLARE v_codes text[];
+BEGIN
+ IF NEW.role_key='warehouse_manager' THEN
+  v_codes:=ARRAY[
+   'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
+   'inventory.general.receipt.manage','inventory.general.issue.manage',
+   'inventory.general.requisition.create','inventory.general.requisition.approve',
+   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'procurement.read','procurement.receipt.manage'
+  ];
+ ELSIF NEW.role_key='warehouse_operator' THEN
+  v_codes:=ARRAY[
+   'inventory.general.read','inventory.general.receipt.manage','inventory.general.issue.manage',
+   'procurement.read','procurement.receipt.manage'
+  ];
+ ELSIF NEW.role_key='department_manager' THEN
+  v_codes:=ARRAY['inventory.general.read','inventory.general.requisition.create'];
+ ELSIF NEW.role_key IN ('group_owner','institution_admin','hospital_admin') THEN
+  v_codes:=ARRAY[
+   'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
+   'inventory.general.receipt.manage','inventory.general.issue.manage',
+   'inventory.general.requisition.create','inventory.general.requisition.approve',
+   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'procurement.read','procurement.receipt.manage'
+  ];
+ ELSE
+  RETURN NEW;
+ END IF;
+ INSERT INTO core.role_permissions(role_id,permission_id)
+ SELECT NEW.id,p.id FROM core.permissions p
+ WHERE p.permission_code=ANY(v_codes)
+ ON CONFLICT(role_id,permission_id) DO NOTHING;
+ RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION core.seed_general_stock_role_permissions() FROM public,anon,authenticated;
+
+DROP TRIGGER IF EXISTS seed_general_stock_role_permissions ON core.roles;
+CREATE TRIGGER seed_general_stock_role_permissions
+AFTER INSERT OR UPDATE OF role_key ON core.roles
+FOR EACH ROW EXECUTE FUNCTION core.seed_general_stock_role_permissions();
+
+CREATE OR REPLACE FUNCTION core.seed_general_stock_roles_on_org_create()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=''
+AS $function$
+BEGIN
+ INSERT INTO core.roles(organization_id,role_key,display_name,description,is_system,status)
+ VALUES
+  (NEW.id,'warehouse_manager','Gestor de Armazém','Gestão de catálogo, localizações, recepções, saídas, requisições, transferências e inventário.',true,'active'),
+  (NEW.id,'warehouse_operator','Operador de Armazém','Recepção e movimentação operacional de stock dentro das unidades atribuídas.',true,'active')
+ ON CONFLICT(organization_id,role_key) DO NOTHING;
+ RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION core.seed_general_stock_roles_on_org_create() FROM public,anon,authenticated;
+
+DROP TRIGGER IF EXISTS seed_general_stock_roles_on_org_create ON core.organizations;
+CREATE TRIGGER seed_general_stock_roles_on_org_create
+AFTER INSERT ON core.organizations
+FOR EACH ROW EXECUTE FUNCTION core.seed_general_stock_roles_on_org_create();
+
+-- Create the two system roles for every institution already registered.
+INSERT INTO core.roles(organization_id,role_key,display_name,description,is_system,status)
+SELECT o.id,'warehouse_manager','Gestor de Armazém',
+ 'Gestão de catálogo, localizações, recepções, saídas, requisições, transferências e inventário.',true,'active'
+FROM core.organizations o
+ON CONFLICT(organization_id,role_key) DO NOTHING;
+
+INSERT INTO core.roles(organization_id,role_key,display_name,description,is_system,status)
+SELECT o.id,'warehouse_operator','Operador de Armazém',
+ 'Recepção e movimentação operacional de stock dentro das unidades atribuídas.',true,'active'
+FROM core.organizations o
+ON CONFLICT(organization_id,role_key) DO NOTHING;
+
+-- Backfill permission mappings for roles that existed before the trigger was installed.
+INSERT INTO core.role_permissions(role_id,permission_id)
+SELECT r.id,p.id
+FROM core.roles r
+JOIN core.permissions p ON p.permission_code=ANY(
+ CASE
+  WHEN r.role_key='warehouse_manager' THEN ARRAY[
+   'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
+   'inventory.general.receipt.manage','inventory.general.issue.manage',
+   'inventory.general.requisition.create','inventory.general.requisition.approve',
+   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'procurement.read','procurement.receipt.manage'
+  ]
+  WHEN r.role_key='warehouse_operator' THEN ARRAY[
+   'inventory.general.read','inventory.general.receipt.manage','inventory.general.issue.manage',
+   'procurement.read','procurement.receipt.manage'
+  ]
+  WHEN r.role_key='department_manager' THEN ARRAY['inventory.general.read','inventory.general.requisition.create']
+  WHEN r.role_key IN ('group_owner','institution_admin','hospital_admin') THEN ARRAY[
+   'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
+   'inventory.general.receipt.manage','inventory.general.issue.manage',
+   'inventory.general.requisition.create','inventory.general.requisition.approve',
+   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'procurement.read','procurement.receipt.manage'
+  ]
+  ELSE ARRAY[]::text[]
+ END
+)
+ON CONFLICT(role_id,permission_id) DO NOTHING;
+
+-- Warehouse roles are facility-scoped through core.user_facilities.
+CREATE OR REPLACE FUNCTION core.has_facility_department_access(
+ p_organization_id uuid,p_facility_id uuid,p_department_id uuid
+) RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'pg_catalog','core'
+AS $function$
+ SELECT EXISTS(
+  SELECT 1
+  FROM core.organization_memberships m
+  JOIN core.roles r ON r.id=m.role_id AND r.organization_id=m.organization_id
+  WHERE m.organization_id=p_organization_id
+    AND m.user_id=auth.uid()
+    AND m.membership_status='active'
+    AND r.status='active'
+    AND (
+     r.role_key IN ('group_owner','institution_admin')
+     OR (
+      r.role_key IN ('maintenance_technician','it_support_agent','warehouse_manager','warehouse_operator')
+      AND EXISTS(
+       SELECT 1 FROM core.user_facilities uf
+       WHERE uf.organization_id=p_organization_id
+         AND uf.user_id=auth.uid()
+         AND uf.facility_id=p_facility_id
+      )
+     )
+     OR (
+      EXISTS(
+       SELECT 1 FROM core.user_facilities uf
+       WHERE uf.organization_id=p_organization_id
+         AND uf.user_id=auth.uid()
+         AND uf.facility_id=p_facility_id
+      )
+      AND EXISTS(
+       SELECT 1 FROM core.user_departments ud
+       WHERE ud.organization_id=p_organization_id
+         AND ud.user_id=auth.uid()
+         AND ud.department_id=p_department_id
+      )
+     )
+    )
+ );
+$function$;
+
 CREATE TABLE IF NOT EXISTS hospital.general_stock_categories (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  organization_id uuid NOT NULL REFERENCES core.organizations(id) ON DELETE RESTRICT,
