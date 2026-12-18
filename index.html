@@ -1505,7 +1505,7 @@ async function loadReceptionDocuments(){
   try{
    const rows=await publicCall('api_get_available_document_templates',{p_organization_id:org()});documentCenterTemplates=Array.isArray(rows)?rows:[];
    const categories=[...new Set(documentCenterTemplates.map(t=>t.template_config?.module_key||t.category))];
-   cat.innerHTML='<option value="">Todos os disponíveis</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(({reception:'Recepção',clinical:'Processo clínico',nursing:'Enfermagem',inpatient:'Internamento',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia',surgery:'Bloco operatório',maternity:'Maternidade',psychology:'Psicologia',finance:'Financeiro',administration:'Administração',quality:'Qualidade',maintenance:'Património e manutenção',procurement:'Compras e aprovisionamento',helpdesk:'Helpdesk e suporte informático'})[x]||x)+'</option>').join('');
+   cat.innerHTML='<option value="">Todos os disponíveis</option>'+categories.map(x=>'<option value="'+esc(x)+'">'+esc(({reception:'Recepção',clinical:'Processo clínico',nursing:'Enfermagem',inpatient:'Internamento',laboratory:'Laboratório',imaging:'Imagiologia',pharmacy:'Farmácia',surgery:'Bloco operatório',maternity:'Maternidade',psychology:'Psicologia',finance:'Financeiro',administration:'Administração',quality:'Qualidade',maintenance:'Património e manutenção',procurement:'Compras e aprovisionamento',helpdesk:'Helpdesk e suporte informático',inventory:'Armazém Geral'})[x]||x)+'</option>').join('');
    renderDocumentCenterTemplateOptions();await loadDocumentCenterArchive();await loadDocumentCenterDrafts();
   }catch(err){sel.innerHTML='<option value="">Sem acesso ao catálogo</option>';toast(err.message||'Falha ao carregar catálogo documental','error')}
  }
