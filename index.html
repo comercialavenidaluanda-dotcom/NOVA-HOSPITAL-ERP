@@ -2905,7 +2905,7 @@ async function receivePharmacyStock(e){
     '<div class="field"><label for="staffFacility">Unidade hospitalar *</label><select id="staffFacility" required><option value="">A carregar unidades…</option></select></div>'+
     '<div class="field"><label for="staffDepartment">Departamento *</label><select id="staffDepartment" required><option value="">Seleccione a unidade primeiro</option></select></div>'+
     '<div class="field"><label for="staffType">Categoria profissional *</label><select id="staffType" required><option value="physician">Médico</option><option value="nurse">Enfermeiro</option><option value="laboratory_technician">Técnico de laboratório</option><option value="imaging_technician">Técnico de imagiologia</option><option value="pharmacist">Farmacêutico</option><option value="midwife">Enfermeiro obstetra / Parteira</option><option value="psychologist">Psicólogo</option><option value="therapist">Terapeuta</option><option value="administrator">Administrador</option><option value="other">Outro</option></select></div>'+
-    '<div class="field"><label for="staffSpecialty">Especialidade</label><input id="staffSpecialty" maxlength="120" placeholder="Ex.: Pediatria, Cirurgia, Psicologia Clínica"></div>'+
+    '<div class="field"><label for="staffSpecialty">Especialidade</label><select id="staffSpecialty"><option value="">Seleccione a categoria profissional primeiro</option></select></div><div class="field"><label for="staffRole">Perfil de acesso institucional *</label><select id="staffRole" required><option value="">A carregar perfis autorizados…</option></select></div><div class="field wide"><label>Permissões incluídas no perfil</label><div id="staffPermissionPreview" class="notice">Seleccione a categoria profissional para consultar as permissões do perfil.</div></div>'+
     '<div class="field"><label for="staffLicense">Número da cédula / licença</label><input id="staffLicense" maxlength="100"></div>'+
     '<div class="field"><label for="staffLicenseIssuer">Entidade emissora</label><input id="staffLicenseIssuer" maxlength="120"></div>'+
     '<div class="field"><label for="staffLicenseExpiry">Validade da licença</label><input id="staffLicenseExpiry" type="date"></div>'+
@@ -2914,29 +2914,81 @@ async function receivePharmacyStock(e){
     '<div class="toolbar"><button class="btn btn-primary" id="staffInviteSubmit" type="submit">Enviar convite e registar profissional</button><span class="small muted">O estado inicial será «Pendente».</span></div></form>'+
     '<div id="staffWorkspace"><div class="empty">A carregar profissionais…</div></div></section>';
   }
+  let staffAvailableRoles=[];
+  let staffSpecialties=[];
+  const staffRoleCandidates={physician:['physician','pediatrician','neonatologist','emergency_clinician'],nurse:['nurse'],laboratory_technician:['laboratory_technician','diagnostic_technician'],imaging_technician:['diagnostic_technician'],pharmacist:['pharmacist'],midwife:['midwife'],psychologist:['psychologist'],therapist:['occupational_therapist','speech_therapist','behavioral_therapist','early_interventionist'],administrator:['institution_admin','hospital_admin'],other:['department_manager']};
+  const staffSpecialtyGroups={physician:['medical','surgical','mental_health'],nurse:['allied_health'],laboratory_technician:['diagnostics'],imaging_technician:['diagnostics'],pharmacist:[],midwife:['public_health'],psychologist:['mental_health'],therapist:['rehabilitation','therapy'],administrator:[],other:['other']};
+  const staffSpecialtyNames={laboratory_technician:['Análises clínicas','Anatomia patológica'],imaging_technician:['Radiologia e imagiologia'],midwife:['Planeamento familiar','Saúde materno-infantil'],psychologist:['Psicologia clínica','Psicologia infantil','Neuropsicologia']};
+  function updateStaffSpecialtyOptions(){
+   const type=$('staffType')?.value,select=$('staffSpecialty');if(!select)return;
+   const groups=staffSpecialtyGroups[type]||[];
+   const allowedNames=staffSpecialtyNames[type];
+   const rows=staffSpecialties.filter(x=>groups.includes(x.specialty_group)&&(!allowedNames||allowedNames.includes(x.display_name))&&(type!=='nurse'||x.display_name==='Enfermagem'));
+   select.innerHTML='<option value="">Sem especialidade específica</option>'+rows.map(x=>'<option value="'+esc(x.display_name)+'">'+esc(x.display_name)+'</option>').join('');
+  }
+  async function updateStaffRolePreview(){
+   const type=$('staffType')?.value,roleSelect=$('staffRole'),preview=$('staffPermissionPreview');if(!roleSelect||!preview)return;
+   const candidates=staffRoleCandidates[type]||[];
+   const available=staffAvailableRoles.filter(r=>candidates.includes(r.role_key));
+   roleSelect.innerHTML='<option value="">Seleccione um perfil activo</option>'+available.map(r=>'<option value="'+esc(r.role_key)+'">'+esc(r.display_name)+' ('+esc(r.role_key)+')</option>').join('');
+   if(!available.length){preview.className='notice warn';preview.textContent='Não existe um perfil activo e autorizado para esta categoria nesta instituição. O convite fica bloqueado até o administrador responsável configurar o perfil.';return;}
+   if(available.length===1)roleSelect.value=available[0].role_key;
+   await loadStaffRolePermissions();
+  }
+  async function loadStaffRolePermissions(){
+   const roleKey=$('staffRole')?.value,preview=$('staffPermissionPreview');if(!preview)return;
+   const role=staffAvailableRoles.find(r=>r.role_key===roleKey);
+   if(!role){preview.className='notice warn';preview.textContent='Seleccione um perfil activo para consultar as permissões.';return;}
+   preview.className='notice';preview.textContent='A consultar permissões efectivas…';
+   const {data:links,error}=await supabase.schema('core').from('role_permissions').select('permission_id').eq('role_id',role.id);
+   if(error)throw error;
+   const ids=(links||[]).map(x=>x.permission_id);
+   if(!ids.length){preview.className='notice warn';preview.textContent='Este perfil não tem permissões associadas. O convite fica bloqueado.';return;}
+   const {data:permissions,error:permissionError}=await supabase.schema('core').from('permissions').select('permission_code,description,domain').in('id',ids).order('domain').order('permission_code');
+   if(permissionError)throw permissionError;
+   if(!permissions?.length){preview.className='notice warn';preview.textContent='Não foi possível confirmar as permissões deste perfil. O convite fica bloqueado.';return;}
+   preview.className='notice';
+   preview.innerHTML='<strong>'+permissions.length+' permissões atribuídas ao perfil '+esc(role.display_name)+':</strong><ul style="margin:8px 0 0;padding-left:20px">'+permissions.map(p=>'<li><strong>'+esc(p.permission_code)+'</strong>'+(p.description?' — '+esc(p.description):'')+'</li>').join('')+'</ul>';
+  }
   async function loadStaffFormOptions(){
    const facility=$('staffFacility'),department=$('staffDepartment');if(!facility||!department)return;
-   const {data,error}=await supabase.schema('core').from('facilities').select('id,name').eq('organization_id',org()).eq('status','active').order('name');
-   if(error)throw error;
-   const facilities=data||[];
-   facility.innerHTML='<option value="">Seleccione a unidade</option>'+facilities.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+   const organizationId=org();
+   const [facilityResult,roleResult,specialtyResult]=await Promise.all([
+    supabase.schema('core').from('facilities').select('id,name').eq('organization_id',organizationId).eq('status','active').order('name'),
+    supabase.schema('core').from('roles').select('id,role_key,display_name,status').eq('organization_id',organizationId).eq('status','active').order('display_name'),
+    supabase.schema('core').from('health_specialty_catalog').select('code,display_name,specialty_group').eq('is_active',true).order('sort_order')
+   ]);
+   if(facilityResult.error)throw facilityResult.error;
+   if(roleResult.error)throw roleResult.error;
+   if(specialtyResult.error)throw specialtyResult.error;
+   staffAvailableRoles=roleResult.data||[];
+   staffSpecialties=specialtyResult.data||[];
+   facility.innerHTML='<option value="">Seleccione a unidade</option>'+(facilityResult.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
    const loadDepartments=async()=>{
     const fid=facility.value;
     if(!fid){department.innerHTML='<option value="">Seleccione a unidade primeiro</option>';return;}
-    const {data:deps,error:depError}=await supabase.schema('core').from('departments').select('id,name').eq('organization_id',org()).eq('facility_id',fid).eq('status','active').order('name');
+    const {data:deps,error:depError}=await supabase.schema('core').from('departments').select('id,name').eq('organization_id',organizationId).eq('facility_id',fid).eq('status','active').order('name');
     if(depError)throw depError;
     department.innerHTML='<option value="">Seleccione o departamento</option>'+((deps||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join(''));
    };
-   facility.addEventListener('change',()=>loadDepartments().catch(err=>toast(err.message||'Falha ao carregar departamentos','error')));
-   if(facilities.length===1){facility.value=facilities[0].id;await loadDepartments();}
+   facility.onchange=()=>loadDepartments().catch(err=>toast(err.message||'Falha ao carregar departamentos','error'));
+   $('staffType').onchange=()=>{updateStaffSpecialtyOptions();updateStaffRolePreview().catch(err=>toast(err.message||'Falha ao consultar permissões','error'));};
+   $('staffRole').onchange=()=>loadStaffRolePermissions().catch(err=>toast(err.message||'Falha ao consultar permissões','error'));
+   updateStaffSpecialtyOptions();
+   await updateStaffRolePreview();
+   if((facilityResult.data||[]).length===1){facility.value=facilityResult.data[0].id;await loadDepartments();}
   }
   async function submitStaffInvite(e){
    e.preventDefault();
    const form=$('staffInviteForm'),btn=$('staffInviteSubmit');if(!form||!btn)return;
    const type=$('staffType').value;
-   const roleByType={physician:'physician',nurse:'nurse',laboratory_technician:'diagnostic_technician',imaging_technician:'diagnostic_technician',pharmacist:'pharmacist',midwife:'midwife',psychologist:'psychologist',therapist:'speech_therapist',administrator:'institution_admin',other:'department_manager'};
-   const payload={organization_id:org(),facility_id:$('staffFacility').value,department_id:$('staffDepartment').value,email:$('staffEmail').value.trim(),professional_code:$('staffCode').value.trim(),full_name:$('staffFullName').value.trim(),professional_type:type,role_key:(type==='physician'&&$('staffSpecialty').value.trim().toLowerCase()==='pediatria'?'pediatrician':roleByType[type]),specialty:$('staffSpecialty').value.trim()||null,license_number:$('staffLicense').value.trim()||null,license_issuer:$('staffLicenseIssuer').value.trim()||null,license_expires_on:$('staffLicenseExpiry').value||null,employment_type:$('staffEmployment').value};
-   if(!payload.facility_id||!payload.department_id||!payload.role_key){toast('Preencha a unidade, o departamento e a categoria profissional.','error');return;}
+   const selectedRole=$('staffRole').value;
+   const permittedRole=staffAvailableRoles.find(r=>r.role_key===selectedRole);
+   const payload={organization_id:org(),facility_id:$('staffFacility').value,department_id:$('staffDepartment').value,email:$('staffEmail').value.trim(),professional_code:$('staffCode').value.trim(),full_name:$('staffFullName').value.trim(),professional_type:type,role_key:selectedRole,specialty:$('staffSpecialty').value||null,license_number:$('staffLicense').value.trim()||null,license_issuer:$('staffLicenseIssuer').value.trim()||null,license_expires_on:$('staffLicenseExpiry').value||null,employment_type:$('staffEmployment').value};
+   if(!payload.facility_id||!payload.department_id||!payload.role_key||!permittedRole){toast('Seleccione uma unidade, departamento e perfil activo autorizado.','error');return;}
+   if(!staffRoleCandidates[type]?.includes(selectedRole)){toast('O perfil seleccionado não corresponde à categoria profissional.','error');return;}
+   const permissionCount=await supabase.schema('core').from('role_permissions').select('permission_id',{count:'exact',head:true}).eq('role_id',permittedRole.id);
+   if(permissionCount.error||!permissionCount.count){toast('Não foi possível validar as permissões do perfil. O convite foi bloqueado.','error');return;}
    btn.disabled=true;btn.textContent='A enviar convite…';
    try{
     const {data,error}=await supabase.functions.invoke('hospital-invite-professional',{body:payload});
