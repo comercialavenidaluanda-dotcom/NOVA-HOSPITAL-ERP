@@ -196,6 +196,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_classify_procurement_order_i
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE oi hospital.procurement_order_items%rowtype; o hospital.procurement_orders%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'procurement.order.manage') THEN RAISE EXCEPTION 'Sem permissao para classificar a linha de compra.' USING errcode='42501'; END IF;
  IF p_destination_domain IS NULL OR p_destination_domain NOT IN ('general_stock','pharmacy','diagnostics','asset','service') THEN RAISE EXCEPTION 'Destino de recepcao invalido.' USING errcode='22023'; END IF;
  SELECT * INTO oi FROM hospital.procurement_order_items WHERE id=p_order_item_id AND organization_id=p_organization_id FOR UPDATE;
@@ -279,6 +281,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_item(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v hospital.general_stock_items%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.catalog.manage') THEN RAISE EXCEPTION 'Sem permissao para gerir o catalogo.' USING errcode='42501'; END IF;
  IF nullif(trim(p_sku),'') IS NULL OR nullif(trim(p_item_name),'') IS NULL OR nullif(trim(p_unit_of_measure),'') IS NULL THEN RAISE EXCEPTION 'SKU, designacao e unidade sao obrigatorios.' USING errcode='22023'; END IF;
  IF p_tracks_expiry AND NOT p_tracks_lot THEN RAISE EXCEPTION 'O controlo de validade exige controlo de lote.' USING errcode='22023'; END IF;
@@ -298,6 +302,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_create_location(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE v hospital.general_stock_locations%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.location.manage') THEN RAISE EXCEPTION 'Sem permissao para gerir armazens.' USING errcode='42501'; END IF;
  IF NOT core.has_facility_department_access(p_organization_id,p_facility_id,p_department_id) THEN RAISE EXCEPTION 'Sem acesso a unidade/departamento.' USING errcode='42501'; END IF;
  IF p_location_type NOT IN ('central','unit','department','quarantine') OR nullif(trim(p_location_code),'') IS NULL OR nullif(trim(p_location_name),'') IS NULL THEN RAISE EXCEPTION 'Dados da localizacao invalidos.' USING errcode='22023'; END IF;
@@ -318,6 +324,8 @@ DECLARE ri hospital.procurement_receipt_items%rowtype; r hospital.procurement_re
  oi hospital.procurement_order_items%rowtype; l hospital.general_stock_locations%rowtype;
  item_id uuid; lot_id uuid; qty numeric; v_tracks_lot boolean; v_tracks_expiry boolean;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.receipt.manage') OR NOT core.has_org_permission(p_organization_id,'procurement.receipt.manage') THEN RAISE EXCEPTION 'Sao necessarias permissoes de recepcao de compras e stock geral.' USING errcode='42501'; END IF;
  SELECT * INTO ri FROM hospital.procurement_receipt_items WHERE id=p_receipt_item_id AND organization_id=p_organization_id FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Linha de recepcao nao encontrada.' USING errcode='P0002'; END IF;
@@ -355,6 +363,8 @@ CREATE OR REPLACE FUNCTION public.api_general_stock_issue(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,hospital,core AS $$
 DECLARE l hospital.general_stock_lots%rowtype; m hospital.general_stock_movements%rowtype; ri hospital.general_stock_requisition_items%rowtype; rq hospital.general_stock_requisitions%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.issue.manage') THEN RAISE EXCEPTION 'Sem permissao para saida de stock.' USING errcode='42501'; END IF;
  IF p_requisition_item_id IS NULL THEN RAISE EXCEPTION 'Toda a saida deve estar associada a uma requisicao aprovada.' USING errcode='22023'; END IF;
  IF p_quantity IS NULL OR p_quantity<=0 OR length(trim(coalesce(p_reason,'')))<3 THEN RAISE EXCEPTION 'Quantidade e motivo validos sao obrigatorios.' USING errcode='22023'; END IF;
