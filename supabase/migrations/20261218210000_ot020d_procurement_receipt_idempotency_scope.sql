@@ -52,11 +52,7 @@ begin
  if not found then
   raise exception 'Encomenda não encontrada nesta instituição.' using errcode='55000';
  end if;
- if not core.has_facility_department_access(
-   p_organization_id,vo.facility_id,
-   (select r.department_id from hospital.procurement_requisitions r
-    where r.id=vo.requisition_id and r.organization_id=p_organization_id)
- ) then
+ if not hospital.has_procurement_order_scope(p_organization_id,vo.id) then
   raise exception 'Sem acesso à unidade/departamento da encomenda.' using errcode='42501';
  end if;
 
@@ -168,6 +164,47 @@ $function$;
 comment on function public.api_receive_procurement_order(uuid,uuid,text,text,jsonb) is
  'Receives procurement lines with facility scope and idempotency by normalized delivery-note reference; rejects payload reuse with different content. OT-020D.';
 
+
+-- RLS-safe scope helpers: SECURITY DEFINER is used only to resolve the parent
+-- order/requisition despite RLS on those source tables; result exposes a boolean only.
+create or replace function hospital.has_procurement_order_scope(
+ p_organization_id uuid,p_order_id uuid
+) returns boolean
+language sql
+stable
+security definer
+set search_path=''
+as $function$
+ select auth.uid() is not null and exists(
+  select 1
+  from hospital.procurement_orders o
+  left join hospital.procurement_requisitions r
+    on r.id=o.requisition_id and r.organization_id=o.organization_id
+  where o.id=p_order_id and o.organization_id=p_organization_id
+    and core.has_facility_department_access(p_organization_id,o.facility_id,r.department_id)
+ );
+$function$;
+
+create or replace function hospital.has_procurement_receipt_scope(
+ p_organization_id uuid,p_receipt_id uuid
+) returns boolean
+language sql
+stable
+security definer
+set search_path=''
+as $function$
+ select auth.uid() is not null and exists(
+  select 1 from hospital.procurement_receipts pr
+  where pr.id=p_receipt_id and pr.organization_id=p_organization_id
+    and hospital.has_procurement_order_scope(p_organization_id,pr.order_id)
+ );
+$function$;
+
+revoke all on function hospital.has_procurement_order_scope(uuid,uuid) from public,anon;
+revoke all on function hospital.has_procurement_receipt_scope(uuid,uuid) from public,anon;
+grant execute on function hospital.has_procurement_order_scope(uuid,uuid) to authenticated;
+grant execute on function hospital.has_procurement_receipt_scope(uuid,uuid) to authenticated;
+
 -- Scope receipt records to the facility/department of their parent order.
 drop policy if exists procurement_receipts_manage on hospital.procurement_receipts;
 create policy procurement_receipts_manage
@@ -175,23 +212,11 @@ on hospital.procurement_receipts
 for all to authenticated
 using (
  core.has_org_permission(organization_id,'procurement.receipt.manage')
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_orders o
-   left join hospital.procurement_requisitions r
-     on r.id=o.requisition_id and r.organization_id=o.organization_id
-   where o.id=procurement_receipts.order_id and o.organization_id=procurement_receipts.organization_id)
- )
+ and hospital.has_procurement_order_scope(organization_id,order_id)
 )
 with check (
  core.has_org_permission(organization_id,'procurement.receipt.manage')
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_orders o
-   left join hospital.procurement_requisitions r
-     on r.id=o.requisition_id and r.organization_id=o.organization_id
-   where o.id=procurement_receipts.order_id and o.organization_id=procurement_receipts.organization_id)
- )
+ and hospital.has_procurement_order_scope(organization_id,order_id)
 );
 
 drop policy if exists procurement_receipts_read on hospital.procurement_receipts;
@@ -201,13 +226,7 @@ for select to authenticated
 using (
  (core.has_org_permission(organization_id,'procurement.read')
   or core.has_org_permission(organization_id,'procurement.receipt.manage'))
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_orders o
-   left join hospital.procurement_requisitions r
-     on r.id=o.requisition_id and r.organization_id=o.organization_id
-   where o.id=procurement_receipts.order_id and o.organization_id=procurement_receipts.organization_id)
- )
+ and hospital.has_procurement_order_scope(organization_id,order_id)
 );
 
 drop policy if exists procurement_receipt_items_manage on hospital.procurement_receipt_items;
@@ -216,27 +235,11 @@ on hospital.procurement_receipt_items
 for all to authenticated
 using (
  core.has_org_permission(organization_id,'procurement.receipt.manage')
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_orders o
-   left join hospital.procurement_requisitions r
-     on r.id=o.requisition_id and r.organization_id=o.organization_id
-   where o.id=procurement_receipt_items.receipt_id
-     and o.organization_id=procurement_receipt_items.organization_id)
- )
+ and hospital.has_procurement_receipt_scope(organization_id,receipt_id)
 )
 with check (
  core.has_org_permission(organization_id,'procurement.receipt.manage')
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_orders o
-   left join hospital.procurement_requisitions r
-     on r.id=o.requisition_id and r.organization_id=o.organization_id
-   join hospital.procurement_receipts pr
-     on pr.order_id=o.id and pr.organization_id=o.organization_id
-   where pr.id=procurement_receipt_items.receipt_id
-     and o.organization_id=procurement_receipt_items.organization_id)
- )
+ and hospital.has_procurement_receipt_scope(organization_id,receipt_id)
 );
 
 drop policy if exists procurement_receipt_items_read on hospital.procurement_receipt_items;
@@ -246,14 +249,7 @@ for select to authenticated
 using (
  (core.has_org_permission(organization_id,'procurement.read')
   or core.has_org_permission(organization_id,'procurement.receipt.manage'))
- and core.has_facility_department_access(
-  organization_id,facility_id,
-  (select r.department_id from hospital.procurement_receipts pr
-   join hospital.procurement_orders o on o.id=pr.order_id and o.organization_id=pr.organization_id
-   left join hospital.procurement_requisitions r on r.id=o.requisition_id and r.organization_id=o.organization_id
-   where pr.id=procurement_receipt_items.receipt_id
-     and pr.organization_id=procurement_receipt_items.organization_id)
- )
+ and hospital.has_procurement_receipt_scope(organization_id,receipt_id)
 );
 
 drop policy if exists procurement_order_items_receipt_asset_update on hospital.procurement_order_items;
@@ -263,24 +259,12 @@ for update to authenticated
 using (
  (core.has_org_permission(organization_id,'procurement.receipt.manage')
   or core.has_org_permission(organization_id,'maintenance.asset.manage'))
- and exists(
-  select 1 from hospital.procurement_orders o
-  left join hospital.procurement_requisitions r
-    on r.id=o.requisition_id and r.organization_id=o.organization_id
-  where o.id=procurement_order_items.order_id and o.organization_id=procurement_order_items.organization_id
-    and core.has_facility_department_access(o.organization_id,o.facility_id,r.department_id)
- )
+ and hospital.has_procurement_order_scope(organization_id,order_id)
 )
 with check (
  (core.has_org_permission(organization_id,'procurement.receipt.manage')
   or core.has_org_permission(organization_id,'maintenance.asset.manage'))
- and exists(
-  select 1 from hospital.procurement_orders o
-  left join hospital.procurement_requisitions r
-    on r.id=o.requisition_id and r.organization_id=o.organization_id
-  where o.id=procurement_order_items.order_id and o.organization_id=procurement_order_items.organization_id
-    and core.has_facility_department_access(o.organization_id,o.facility_id,r.department_id)
- )
+ and hospital.has_procurement_order_scope(organization_id,order_id)
 );
 
 drop policy if exists procurement_orders_update on hospital.procurement_orders;
@@ -292,11 +276,7 @@ using (
  or core.has_org_permission(organization_id,'procurement.order.approve')
  or (
   core.has_org_permission(organization_id,'procurement.receipt.manage')
-  and core.has_facility_department_access(
-   organization_id,facility_id,
-   (select r.department_id from hospital.procurement_requisitions r
-    where r.id=procurement_orders.requisition_id and r.organization_id=procurement_orders.organization_id)
-  )
+  and hospital.has_procurement_order_scope(organization_id,id)
  )
 )
 with check (
@@ -304,10 +284,6 @@ with check (
  or core.has_org_permission(organization_id,'procurement.order.approve')
  or (
   core.has_org_permission(organization_id,'procurement.receipt.manage')
-  and core.has_facility_department_access(
-   organization_id,facility_id,
-   (select r.department_id from hospital.procurement_requisitions r
-    where r.id=procurement_orders.requisition_id and r.organization_id=procurement_orders.organization_id)
-  )
+  and hospital.has_procurement_order_scope(organization_id,id)
  )
 );
