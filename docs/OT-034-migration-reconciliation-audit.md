@@ -97,3 +97,77 @@ Foi identificado o PR #58 para OT-014/OT-015 (Manutenção e Helpdesk), aberto e
 3. Fazer revisão SQL e de RLS, com prioridade às migrações OT-020A e OT-020 de optimização de políticas.
 4. Recuperar e validar as migrações OT-014/OT-015 separadamente, sem misturar com OT-020.
 5. Manter todos os PRs em Draft até validação funcional e segurança num ambiente isolado.
+
+
+## Revisão de sobreposições e dependências dos PRs — 2026-12-18
+
+Foi feita leitura dos metadados, listas de ficheiros alterados e patches dos PRs #65, #73, #74, #75 e #58. Não foram executados testes de integração nem migrações.
+
+### Relação entre branches e PRs
+
+| PR | Branch de origem | Branch base | Estado |
+|---|---|---|---|
+| #65 | `feat/ot020-general-warehouse-foundation` | `main` | Draft; mergeable reportado como true |
+| #73 | `fix/ot020b-stocktaking-rebased` | `fix/ot020a-operations-rebased` | Draft; mergeable reportado como false |
+| #74 | `fix/ot020c-documents-rebased` | `fix/ot020b-stocktaking-rebased` | Draft; mergeable reportado como true |
+| #75 | `fix/ot020d-procurement-integration-rebased` | `fix/ot020c-documents-rebased` | Draft; mergeable reportado como true |
+| #58 | `fix/ot014-ot015-operational-workflows` | `main` | Draft; mergeable reportado como true |
+
+**Atenção:** #73, #74 e #75 formam uma cadeia de branches cuja base é a branch OT-020A rebased `fix/ot020a-operations-rebased`; o PR #65 usa outra branch OT-020A, `feat/ot020-general-warehouse-foundation`. Portanto, #65 não é automaticamente a base da cadeia rebased. É necessário comparar as duas implementações OT-020A antes de decidir qual linha de desenvolvimento consolidar.
+
+### Sobreposições de ficheiros confirmadas
+
+- `general-warehouse-module.js` é alterado pelos quatro PRs OT-020 (#65, #73, #74 e #75).
+- `index.html` é alterado pelos PRs #65 e #74.
+- O PR #75 também altera `procurement-module.js` e acrescenta três documentos de auditoria/integração.
+- O PR #58 é separado de OT-020: altera `maintenance-helpdesk-module.js`, documentação de homologação e uma migração SQL própria.
+
+Não integrar estes PRs individualmente em `main` sem consolidar os ficheiros partilhados. Em particular, o merge isolado do #65 seguido de #73/#74/#75 pode não respeitar a ancestralidade real das branches e criar uma combinação diferente da cadeia rebased.
+
+### Revisão funcional e de segurança — observações estáticas
+
+**OT-020A / PR #65**
+- Introduz catálogo, categorias, localizações, lotes, movimentos, requisições e ligação de recepções de compras ao Armazém Geral.
+- A interface usa RPCs para criação de artigo/localização, classificação de linha e recepção de stock; a criação de categoria é feita por INSERT directo e depende integralmente de RLS e constraints.
+- A migração inclui funções SECURITY DEFINER, triggers e alterações a `procurement_order_items`. Exige inventário de grants, search_path, validações de organização/unidade e revisão de todas as funções privilegiadas antes de aplicação.
+- A migração OT-020 de optimização RLS substitui políticas existentes com DROP/CREATE. Não aplicar sem comparar as expressões efectivas de USING/WITH CHECK e testar utilizadores de instituições/unidades diferentes.
+
+**OT-020B / PR #73**
+- Acrescenta contagens físicas, revisão/aprovação e aplicação de ajustes, transferências, requisições, devoluções e quarentena.
+- O código da interface gera chaves de idempotência com `crypto.randomUUID()` para várias operações. A unicidade e a persistência dessas chaves têm de ser confirmadas no SQL, incluindo o comportamento quando o utilizador repete uma operação após timeout.
+- O PR #73 reporta `mergeable=false`; requer resolução de base/conflito antes de qualquer integração.
+
+**OT-020C / PR #74**
+- Acrescenta emissão de documentos do Armazém Geral através de `A.issueDocument`, com validação da resposta do motor documental.
+- A migração declara dependência de permissões OT-020A/OT-020B. A ordem de execução é, portanto, dependente das migrações anteriores e não deve ser alterada.
+- A alteração ao `index.html` amplia categorias disponíveis no selector de documentos; verificar que o motor documental e as permissões correspondentes existem na versão de destino.
+
+**OT-020D / PR #75**
+- Acrescenta idempotência na recepção de compras por referência normalizada da guia de remessa e valida o conteúdo das repetições.
+- A migração cria índice único e substitui políticas de recepção/itens de recepção e actualização de linhas de encomenda. O comentário inicial afirma que não existem linhas prévias, mas essa afirmação deve ser reconfirmada directamente no ambiente-alvo antes de criar o índice.
+- O próprio documento de auditoria do PR reconhece que os fluxos de recepção da Farmácia e Diagnóstico ainda carecem de mapeamento, revisão de RLS e idempotência. Não ligar estes domínios ao Armazém Geral nem duplicar inventários sem concluir essa auditoria.
+- Validar concorrência e repetição de recepções, payloads diferentes com a mesma referência, rollback integral e isolamento por organização/unidade.
+
+**OT-014/OT-015 / PR #58**
+- Acrescenta validação de transições de ordens de trabalho e tickets por triggers SECURITY INVOKER, com search_path vazio e RLS como fronteira de autorização.
+- A migração contém `DROP TRIGGER IF EXISTS` antes de criar os triggers. Embora seja um padrão de substituição, exige confirmar nomes e definições dos triggers existentes para evitar substituir uma regra já instalada.
+- A documentação do PR declara expressamente que os casos de teste ainda não foram executados com utilizadores autenticados; não considerar homologado.
+- Testar perfis distintos: solicitante, técnico atribuído, gestor e validador independente; verificar transições permitidas e recusadas, timestamps, mensagens internas e acesso entre unidades.
+
+### Estado de validação
+
+- Revisão de metadados, ficheiros e patches: concluída para os cinco PRs acima.
+- Sobreposições de ficheiros: confirmadas.
+- Análise estática preliminar dos pontos de risco: concluída.
+- Verificação de sintaxe JavaScript em ambiente Node: ainda não executada.
+- Testes de integração, RLS, isolamento institucional e rollback: não executados.
+- Backup/ponto de recuperação verificável: continua por confirmar.
+- Aplicação de migrações, merge para `main` e deploy: não realizados.
+
+### Decisão técnica
+
+1. Manter #65, #73, #74, #75 e #58 em Draft.
+2. Não fazer merge do #65 isoladamente enquanto a linha OT-020A rebased que serve de base a #73 não for comparada.
+3. Consolidar OT-020A/B/C/D numa única sequência coerente, preservando a ordem A → B → C → D e removendo duplicações de ficheiros, sem apagar funcionalidades.
+4. Tratar OT-014/OT-015 num fluxo de homologação separado.
+5. Não aplicar SQL em produção até existir backup confirmado, validação integral de SQL, ensaios em ambiente isolado e autorização específica.
