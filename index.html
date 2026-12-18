@@ -2305,7 +2305,7 @@ function renderEmergencyWorkspace(){return pageHead('Urgência e Emergência','G
    other_health_service:['outpatient']
   };
   add(...(activityMap[activity]||[]));
-  if(bp.institution_type==='hospital')add('nursing','diagnostics','accounting','finance','staff','security','intelligence');
+  if(bp.institution_type==='hospital')add('nursing','diagnostics','accounting','finance','staff','security','intelligence','inventory','procurement');
   if(nature==='public'||nature==='public_private'){
    add('public_budget','public_commitments','public_procurement','public_reporting');
   }
