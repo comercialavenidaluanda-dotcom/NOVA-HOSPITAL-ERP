@@ -14,6 +14,8 @@ DECLARE
  ri hospital.general_stock_requisition_items%rowtype;
  rq hospital.general_stock_requisitions%rowtype;
 BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING errcode='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING errcode='42501'; END IF;
  IF auth.uid() IS NULL OR NOT core.has_org_permission(p_organization_id,'inventory.general.issue.manage') THEN
   RAISE EXCEPTION 'Sem permissao para saida de stock.' USING errcode='42501';
  END IF;
