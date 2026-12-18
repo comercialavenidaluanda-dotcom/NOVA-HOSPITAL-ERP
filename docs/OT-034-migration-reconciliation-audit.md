@@ -53,3 +53,23 @@ As diferenças temporais podem reflectir renomeações, reaplicações, migraç�
 **Auditoria de leitura concluída; reconciliação ainda não executada.**
 
 Esta documentação não altera a base de dados, não aplica SQL e não modifica a branch `main`. O PR deve permanecer em rascunho até existir evidência suficiente para fechar os bloqueios acima.
+
+
+## Recuperação adicional em branches de funcionalidades — 2026-12-18
+
+Foi identificada uma branch de funcionalidades chamada `feat/ot020-general-warehouse-foundation`, cujo tree contém 103 ficheiros SQL. Em comparação com a árvore da branch `main` consultada nesta auditoria (101 ficheiros), foram encontrados dois ficheiros adicionais:
+
+- `20261217120000_ot020a_general_stock_foundation.sql` — SHA do blob: `7297ec59750f37ff2039b342d7b6ecb5f1b16aab`.
+- `20261218200000_ot020_procurement_rls_initplan_fix.sql` — SHA do blob: `9ce2a897c0bb3387171a86a3b310a28c75de1e20`.
+
+Os dois ficheiros foram recuperados e lidos directamente do GitHub. Não foram copiados para `main`, não foram aplicados no Supabase e não foram publicados.
+
+### Revisão preliminar dos riscos
+
+- A migração OT-020A é extensa e cria estruturas de stock geral, funções, permissões, triggers e integração com linhas de compras. Inclui operações como `DROP TRIGGER IF EXISTS` e adição de constraints sem guarda de existência; requer validação contra o esquema real e contra migrações anteriores antes de execução.
+- A migração de optimização RLS OT-020 contém `DROP POLICY` seguido de `CREATE POLICY` em várias políticas de procurement. Embora declare preservar semântica, isso tem impacto directo no controlo de acesso e exige comparação formal das expressões antigas e novas e testes de isolamento institucional.
+- A tentativa de voltar a consultar o histórico de migrações do projecto Supabase através da integração foi recusada por falta de permissão (`MCP error -32600: You do not have permission to perform this action`). Assim, ainda não foi possível confirmar se estes dois identificadores já constam do histórico de execução.
+
+### Decisão
+
+Os dois ficheiros são **candidatos recuperados**, não migrações aprovadas. Permanecem bloqueados até confirmação de backup, leitura do histórico Supabase, comparação com o esquema actual e ensaios em ambiente isolado.
