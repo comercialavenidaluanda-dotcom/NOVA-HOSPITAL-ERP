@@ -87,3 +87,12 @@ O schema `accounting` tem contas, diários, lançamentos, mapeamentos operaciona
 4. O fluxo Diagnóstico só movimenta lotes existentes e não implementa recepção central.
 5. Património tem adaptador para unidades individuais (quantidade 1), mas falta testar o percurso e as excepções.
 6. Não foi identificado adaptador de aquisição para Contabilidade.
+
+
+## Hardening adicional da recepção central (18-12-2026)
+- A auditoria confirmou zero linhas existentes em `hospital.procurement_receipts`; por isso a criação do índice único parcial por organização, encomenda e referência normalizada da guia não colide com dados actuais.
+- A migração `20261218210000_ot020d_procurement_receipt_idempotency_scope.sql` torna a referência da guia/referência interna obrigatória, impede duas recepções com a mesma referência para a mesma encomenda e valida que uma repetição contém exactamente as mesmas linhas, quantidades, condições e notas.
+- Repetição idêntica devolve a recepção existente com `status=already_processed`; reutilização da referência com payload diferente é recusada. A linha da encomenda é bloqueada durante a operação, protegendo a concorrência.
+- A interface pede a referência antes de recalcular quantidades pendentes e consulta a recepção existente antes de iniciar; assim, um retry após perda de resposta não cria movimentos duplicados.
+- A migração também aplica âmbito por unidade/departamento nas políticas RLS de recepções e itens, através de funções SECURITY DEFINER que apenas devolvem um booleano de acesso. A API de recepção valida o mesmo âmbito.
+- Esta migração NÃO está aplicada ao Supabase oficial. Os testes de repetição, concorrência, isolamento por unidade e rollback continuam obrigatórios em ambiente isolado.
