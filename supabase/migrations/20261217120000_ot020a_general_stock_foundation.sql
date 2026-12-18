@@ -25,7 +25,7 @@ BEGIN
    'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
    'inventory.general.receipt.manage','inventory.general.issue.manage',
    'inventory.general.requisition.create','inventory.general.requisition.approve',
-   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'inventory.general.transfer.manage','inventory.general.count.manage','inventory.general.count.approve','inventory.general.quarantine.manage','inventory.general.return.manage',
    'procurement.read','procurement.receipt.manage'
   ];
  ELSIF NEW.role_key='warehouse_operator' THEN
@@ -40,7 +40,7 @@ BEGIN
    'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
    'inventory.general.receipt.manage','inventory.general.issue.manage',
    'inventory.general.requisition.create','inventory.general.requisition.approve',
-   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'inventory.general.transfer.manage','inventory.general.count.manage','inventory.general.count.approve','inventory.general.quarantine.manage','inventory.general.return.manage',
    'procurement.read','procurement.receipt.manage'
   ];
  ELSE
@@ -105,7 +105,7 @@ JOIN core.permissions p ON p.permission_code=ANY(
    'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
    'inventory.general.receipt.manage','inventory.general.issue.manage',
    'inventory.general.requisition.create','inventory.general.requisition.approve',
-   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'inventory.general.transfer.manage','inventory.general.count.manage','inventory.general.count.approve','inventory.general.quarantine.manage','inventory.general.return.manage',
    'procurement.read','procurement.receipt.manage'
   ]
   WHEN r.role_key='warehouse_operator' THEN ARRAY[
@@ -117,7 +117,7 @@ JOIN core.permissions p ON p.permission_code=ANY(
    'inventory.general.read','inventory.general.catalog.manage','inventory.general.location.manage',
    'inventory.general.receipt.manage','inventory.general.issue.manage',
    'inventory.general.requisition.create','inventory.general.requisition.approve',
-   'inventory.general.transfer.manage','inventory.general.stocktake.manage',
+   'inventory.general.transfer.manage','inventory.general.count.manage','inventory.general.count.approve','inventory.general.quarantine.manage','inventory.general.return.manage',
    'procurement.read','procurement.receipt.manage'
   ]
   ELSE ARRAY[]::text[]
