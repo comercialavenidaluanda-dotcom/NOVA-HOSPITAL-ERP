@@ -126,3 +126,106 @@ for each row execute function hospital.enforce_work_order_transition_guard();
 
 comment on function hospital.enforce_work_order_transition_guard() is
   'Enforces authorised maintenance work-order transitions and independent validation; OT-014.';
+
+
+-- OT-015 — enforce Helpdesk ticket transitions at the database boundary.
+-- The UI is not the authorization boundary: RLS controls who may update;
+-- this trigger controls which state transitions and audit timestamps are valid.
+create or replace function hospital.enforce_it_support_ticket_transition_guard()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+ v_uid uuid := (select auth.uid());
+begin
+ if v_uid is null
+    or new.id is distinct from old.id
+    or new.organization_id is distinct from old.organization_id
+    or new.facility_id is distinct from old.facility_id
+    or new.department_id is distinct from old.department_id
+    or new.ticket_code is distinct from old.ticket_code
+    or new.requester_user_id is distinct from old.requester_user_id
+    or new.category is distinct from old.category
+    or new.subject is distinct from old.subject
+    or new.description is distinct from old.description
+    or new.created_at is distinct from old.created_at then
+  raise exception 'A identificação e o pedido original do ticket são imutáveis.' using errcode='42501';
+ end if;
+
+ if not core.has_org_permission(old.organization_id,'it.support.ticket.manage')
+    or not core.has_facility_department_access(old.organization_id,old.facility_id,old.department_id) then
+  raise exception 'Sem autorização para gerir este ticket.' using errcode='42501';
+ end if;
+
+ if new.assigned_to is distinct from old.assigned_to then
+  if new.status<>'assigned' or new.assigned_to is distinct from v_uid then
+   raise exception 'A atribuição deve ser assumida pelo próprio agente autenticado.' using errcode='42501';
+  end if;
+ end if;
+
+ if new.status is distinct from old.status then
+  if old.status in ('new','triage','reopened','assigned') and new.status='assigned' then
+   if new.assigned_to is distinct from v_uid then
+    raise exception 'O agente deve assumir o ticket para o atribuir.' using errcode='42501';
+   end if;
+   new.assigned_at:=coalesce(new.assigned_at,now());
+  elsif old.status='assigned' and new.status='in_progress' then
+   if old.assigned_to is distinct from v_uid then
+    raise exception 'Só o agente atribuído pode iniciar o tratamento.' using errcode='42501';
+   end if;
+  elsif old.status in ('assigned','in_progress','waiting_user','waiting_vendor') and new.status='resolved' then
+   new.resolved_at:=coalesce(new.resolved_at,now());
+  elsif old.status='resolved' and new.status='closed' then
+   new.closed_at:=coalesce(new.closed_at,now());
+  elsif old.status in ('resolved','closed') and new.status='reopened' then
+   new.resolved_at:=null;
+   new.closed_at:=null;
+  elsif old.status='new' and new.status='triage' then
+   null;
+  elsif old.status='in_progress' and new.status in ('waiting_user','waiting_vendor') then
+   null;
+  elsif old.status in ('waiting_user','waiting_vendor') and new.status='in_progress' then
+   if old.assigned_to is distinct from v_uid then
+    raise exception 'Só o agente atribuído pode retomar o ticket.' using errcode='42501';
+   end if;
+  else
+   raise exception 'Transição de ticket não permitida: % -> %.',old.status,new.status using errcode='23514';
+  end if;
+ end if;
+
+ if new.assigned_at is distinct from old.assigned_at
+    and not (new.status='assigned' and (old.status<>'assigned' or new.assigned_to is distinct from old.assigned_to)) then
+  raise exception 'A data de atribuição só pode mudar quando o ticket é atribuído.' using errcode='42501';
+ end if;
+ if new.resolved_at is distinct from old.resolved_at and new.status not in ('resolved','reopened') then
+  raise exception 'A data de resolução só pode mudar ao resolver ou reabrir o ticket.' using errcode='42501';
+ end if;
+ if new.closed_at is distinct from old.closed_at and new.status not in ('closed','reopened') then
+  raise exception 'A data de fecho só pode mudar ao fechar ou reabrir o ticket.' using errcode='42501';
+ end if;
+ if old.first_response_at is not null and new.first_response_at is distinct from old.first_response_at then
+  raise exception 'A primeira resposta registada é imutável.' using errcode='42501';
+ end if;
+ if old.first_response_at is null and new.first_response_at is not null
+    and new.status not in ('assigned','in_progress') then
+  raise exception 'A primeira resposta só pode ser registada após a atribuição.' using errcode='42501';
+ end if;
+ if old.first_response_at is null and new.first_response_at is null
+    and new.status in ('assigned','in_progress') then
+  new.first_response_at:=now();
+ end if;
+
+ return new;
+end;
+$function$;
+
+revoke all on function hospital.enforce_it_support_ticket_transition_guard() from public,anon,authenticated;
+drop trigger if exists it_support_ticket_transition_guard on hospital.it_support_tickets;
+create trigger it_support_ticket_transition_guard
+before update on hospital.it_support_tickets
+for each row execute function hospital.enforce_it_support_ticket_transition_guard();
+
+comment on function hospital.enforce_it_support_ticket_transition_guard() is
+ 'Enforces authorised Helpdesk state transitions, self-assignment and immutable request history; OT-015.';
