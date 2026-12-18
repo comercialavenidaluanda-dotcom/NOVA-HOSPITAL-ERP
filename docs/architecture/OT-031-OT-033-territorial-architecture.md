@@ -102,3 +102,38 @@ G. Homologar permissões nacionais/provinciais/institucionais, integridade terri
 - Não foi possível obter e verificar ainda o ficheiro Excel oficial dos quadros anexos nesta sessão; os nomes/códigos de municípios e comunas não serão semeados até à validação.
 - Não existe ambiente Supabase de desenvolvimento confirmado; não criar branch Supabase sem avaliação e aprovação de custos.
 - Este documento não altera produção, não cria schema e não concede privilégios.
+
+
+## Anexo de auditoria técnica complementar — 18/12/2026
+
+### Recursos operacionais já existentes
+A leitura do catálogo PostgreSQL identificou componentes que podem alimentar os painéis sem duplicação:
+- hospital.professionals e psychology.professionals para profissionais, com atenção à relação entre os registos e à não exposição de dados pessoais.
+- hospital.beds, hospital.inpatient_admissions, hospital.emergency_cases e clinical.encounters para capacidade e actividade assistencial agregada.
+- pharmacy.stock_locations, pharmacy.stock_lots, pharmacy.stock_movements e pharmacy.stock_transfers para logística e stock.
+- hospital.fixed_assets, clinical.diagnostic_equipment e clinical.diagnostic_equipment_interfaces para inventário, manutenção e estado de integração.
+- hospital.maintenance_requests, hospital.maintenance_work_orders e eventos associados para manutenção operacional.
+
+Estas tabelas já contêm ligações a organização/unidade. Não foi identificada uma coluna territorial normalizada (província/município/comuna) em core.facilities; o campo address é JSONB e não deve ser tratado como catálogo territorial fiável sem normalização e validação.
+
+### Revisão inicial das 12 funções SECURITY DEFINER assinaladas
+Foi feita leitura de definições e ACLs, sem alterar privilégios:
+- As 12 funções estão executáveis por authenticated; nenhuma das 12 está executável por anon.
+- As funções de farmácia api_pharmacy_create_inventory_count, api_pharmacy_finalize_inventory_count, api_pharmacy_get_inventory_count e api_pharmacy_record_inventory_count_item delegam em funções internas do schema pharmacy. As funções internas consultadas não concedem EXECUTE directo a authenticated; verificam autenticação, permissão de stock e acesso à unidade/departamento. A função de criação também impede contagens simultâneas no mesmo local; a finalização bloqueia se o saldo mudou durante a contagem.
+- api_pharmacy_create_transfer, api_pharmacy_dispatch_transfer, api_pharmacy_receive_transfer_item e api_pharmacy_list_transfers contêm verificações explícitas de autenticação, permissão e acesso aos locais de origem/destino; a recepção valida quantidades em trânsito.
+- api_get_issued_document_pdf e api_list_accessible_issued_documents_with_pdf verificam pertença à organização e autorização de leitura/emissão do documento. A segunda função devolve conteúdo snapshot e identificador de paciente, pelo que continua a exigir testes de autorização e minimização de dados.
+- api_can_manage_patient_allergies verifica a existência do paciente na organização e a permissão clinical.write; devolve booleano e não concede acesso ao registo clínico.
+- api_accounting_sync_operational_sources exige autenticação e controlo de rotação de palavra-passe, mas delega em accounting.sync_operational_sources_internal. A revisão da função interna e dos limites temporais ainda é necessária antes de concluir a avaliação.
+- Todas as funções consultadas têm search_path configurado; não foi identificado EXECUTE por anon nas 12.
+
+**Conclusão provisória:** o aviso do Security Advisor é real e deve permanecer aberto até revisão integral das funções internas, testes negativos de isolamento entre organizações/unidades e decisão documentada sobre cada concessão. Não se recomenda revogar EXECUTE em bloco, pois isso pode interromper os fluxos de documentos, contabilidade e farmácia. Não foi feita qualquer alteração de permissões.
+
+### Controlos pendentes antes da implementação
+1. Rever integralmente accounting.sync_operational_sources_internal e confirmar limites de datas, permissões e isolamento.
+2. Executar testes negativos com utilizadores de organizações/unidades distintas para as 12 funções.
+3. Confirmar os privilégios efectivos e a cadeia de chamadas das funções internas de documentos, alergias e contabilidade.
+4. Obter backup/ponto de recuperação recuperável e confirmar o procedimento de restauro.
+5. Validar os anexos oficiais do INE/MAT para municípios e comunas.
+
+### Estado desta etapa
+Auditoria exclusivamente de leitura. Não foram executados DDL, DML, alterações de RLS/GRANT, migrações, deploys ou alterações no frontend. A migração territorial permanece bloqueada até os controlos acima estarem concluídos.
