@@ -60,15 +60,22 @@ BEGIN
   WHERE id=rq.id;
   RETURN jsonb_build_object('requisition_id',rq.id,'status','rejected');
  END IF;
- IF jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0 THEN
+ IF p_lines IS NULL OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' THEN
+  RAISE EXCEPTION 'As quantidades aprovadas devem ser enviadas como lista.' USING errcode='22023';
+ END IF;
+ IF jsonb_array_length(p_lines)=0 THEN
   RAISE EXCEPTION 'Indique as quantidades aprovadas por linha.' USING errcode='22023';
+ END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_lines) AS x(value)
+  GROUP BY x.value->>'item_id' HAVING count(*)>1) THEN
+  RAISE EXCEPTION 'Cada linha da requisição só pode ser revista uma vez.' USING errcode='22023';
  END IF;
  FOR x IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
   SELECT * INTO ri FROM hospital.general_stock_requisition_items
   WHERE id=(x->>'item_id')::uuid AND requisition_id=rq.id AND organization_id=p_organization_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Linha de requisicao invalida.' USING errcode='22023'; END IF;
-  v_qty:=(x->>'quantity_approved')::numeric;
-  IF v_qty<0 OR v_qty>ri.quantity_requested THEN RAISE EXCEPTION 'Quantidade aprovada fora do intervalo pedido.' USING errcode='22023'; END IF;
+  v_qty:=nullif(x->>'quantity_approved','')::numeric;
+  IF v_qty IS NULL OR v_qty<0 OR v_qty>ri.quantity_requested THEN RAISE EXCEPTION 'Quantidade aprovada fora do intervalo pedido.' USING errcode='22023'; END IF;
   UPDATE hospital.general_stock_requisition_items SET quantity_approved=v_qty WHERE id=ri.id;
   n:=n+1;
  END LOOP;
@@ -430,9 +437,19 @@ BEGIN
   RAISE EXCEPTION 'Sem permissao para criar transferencia nesta unidade.' USING errcode='42501';
  END IF;
  IF nullif(trim(p_transfer_number),'') IS NULL OR length(trim(coalesce(p_reason,'')))<3
- OR jsonb_typeof(p_lines)<>'array' OR jsonb_array_length(p_lines)=0
+ OR p_facility_id IS NULL OR p_source_location_id IS NULL OR p_destination_location_id IS NULL
  OR p_source_location_id=p_destination_location_id THEN
   RAISE EXCEPTION 'Dados da transferencia invalidos.' USING errcode='22023';
+ END IF;
+ IF p_lines IS NULL OR jsonb_typeof(p_lines) IS DISTINCT FROM 'array' THEN
+  RAISE EXCEPTION 'As linhas da transferencia devem ser enviadas como lista.' USING errcode='22023';
+ END IF;
+ IF jsonb_array_length(p_lines)=0 THEN
+  RAISE EXCEPTION 'Adicione pelo menos uma linha à transferencia.' USING errcode='22023';
+ END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(p_lines) AS x(value)
+  GROUP BY x.value->>'lot_id' HAVING count(*)>1) THEN
+  RAISE EXCEPTION 'Cada lote só pode constar uma vez na transferencia.' USING errcode='22023';
  END IF;
  IF NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_source_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active)
  OR NOT EXISTS(SELECT 1 FROM hospital.general_stock_locations WHERE id=p_destination_location_id AND organization_id=p_organization_id AND facility_id=p_facility_id AND is_active) THEN
@@ -444,8 +461,8 @@ BEGIN
  FOR x IN SELECT value FROM jsonb_array_elements(p_lines) LOOP
   SELECT * INTO l FROM hospital.general_stock_lots WHERE id=(x->>'lot_id')::uuid
    AND organization_id=p_organization_id AND facility_id=p_facility_id FOR UPDATE;
-  qty:=(x->>'quantity')::numeric;
-  IF NOT FOUND OR l.location_id<>p_source_location_id OR l.status<>'available'
+  qty:=nullif(x->>'quantity','')::numeric;
+  IF NOT FOUND OR qty IS NULL OR l.location_id<>p_source_location_id OR l.status<>'available'
    OR qty<=0 OR l.quantity_on_hand-l.quantity_reserved-l.quantity_quarantine<qty
    OR (l.expiry_date IS NOT NULL AND l.expiry_date<current_date) THEN
    RAISE EXCEPTION 'Lote/quantidade invalido ou saldo insuficiente.' USING errcode='55000';
