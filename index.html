@@ -1195,7 +1195,7 @@ async function loadReceptionDocuments(){
  async function submitPsychAppointment(e){
   e.preventDefault();const f=e.currentTarget,clinic=psychologyCache.clinics.find(x=>x.id===$('psychAppointmentClinic').value);if(!clinic)throw new Error('Seleccione uma clínica válida.');
   const start=new Date($('psychAppointmentStart').value),end=new Date($('psychAppointmentEnd').value);if(!(start<end))throw new Error('A hora de fim deve ser posterior à hora de início.');
-  const payload={organization_id:org(),clinic_id:clinic.id,patient_id:$('psychAppointmentPatient').value,professional_id:$('psychAppointmentProfessional').value||null,facility_id:clinic.facility_id||null,department_id:clinic.department_id||null,starts_at:start.toISOString(),ends_at:end.toISOString(),status:'scheduled',appointment_kind:$('psychAppointmentKind').value,booking_notes:$('psychAppointmentNotes').value.trim()||null,created_by:currentUser?.id||null};
+  const payload={organization_id:org(),clinic_id:clinic.id,patient_id:$('psychAppointmentPatient').value,professional_id:$('psychAppointmentProfessional').value||null,facility_id:(clinic.facility_id&&clinic.department_id)?clinic.facility_id:null,department_id:(clinic.facility_id&&clinic.department_id)?clinic.department_id:null,starts_at:start.toISOString(),ends_at:end.toISOString(),status:'scheduled',appointment_kind:$('psychAppointmentKind').value,booking_notes:$('psychAppointmentNotes').value.trim()||null,created_by:currentUser?.id||null};
   const {error}=await supabase.schema('psychology').from('appointments').insert(payload);if(error)throw error;f.reset();toast('Marcação registada.');await loadPsychologyWorkspace();
  }
  async function submitPsychAssessment(e){
