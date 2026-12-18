@@ -1,8 +1,8 @@
 # OT-023 — Notas de integração e migração
 
-A interface e a navegação foram adicionadas na branch de desenvolvimento. O SQL está guardado como script de implementação, ainda não aplicado à base de dados.
+A interface, navegação e migração versionada foram adicionadas na branch de desenvolvimento. A migração `supabase/migrations/20261218120000_ot023_institutional_communications_v1.sql` foi criada e revista, mas NÃO foi aplicada ao Supabase oficial. Não foi feita qualquer alteração DDL na base de dados principal.
 
-**Bloqueio do ambiente:** a Supabase CLI não está instalada neste ambiente. Por isso, não foi possível gerar o ficheiro com `supabase migration new` nem validar/aplicar a migração. Não foi feita qualquer alteração DDL na base de dados principal.
+A migração inclui RLS/FORCE RLS, revogação explícita de privilégios anon/PUBLIC, validação de `communications.read`, `communications.send` e `communications.announce`, confirmação de leitura e directório restrito. A aplicação continua bloqueada até existir ambiente de teste isolado ou autorização para janela de manutenção controlada.
 
 Antes de homologar:
 1. Executar `supabase migration new ot023_institutional_communications_v1` no ambiente local do repositório.
