@@ -66,8 +66,8 @@ Fechar o percurso da linha de compra até ao destino operacional correcto, com r
 - Testes de browser e Supabase concluídos antes de retirar o estado Draft.
 
 ## Dependências e bloqueios
-- OT-020A/B/C (#65–#68) continuam em Draft e são dependências lógicas; não se assume que estejam aplicadas em produção.
-- O acesso ao projecto Supabase oficial continua a devolver erro de permissões nesta sessão. Por isso, a auditoria do schema vivo, execução de migrações e testes SQL reais estão bloqueados.
+- OT-020A/B/C (#65, #72, #73, #74) continuam em Draft e são dependências lógicas; não se assume que estejam aplicadas em produção.
+- O projecto Supabase oficial foi inspeccionado em modo read-only. A execução de migrações, testes de escrita e homologação autenticada ainda não foram autorizados/executados.
 - Não fazer merge, deploy ou aplicação em produção até validar a cadeia de dependências e a homologação real.
 
 ## Plano de trabalho
@@ -77,3 +77,12 @@ C. Implementar adaptadores apenas para os contratos confirmados, mantendo as tra
 D. Ligar a interface e documentos.
 E. Testar isolamento, concorrência, repetição, reconciliação e permissões.
 F. Manter Draft até aprovação técnica e validação Supabase/Vercel.
+
+
+## Bloqueios comprovados na auditoria viva de 18-12-2026
+- `public.api_receive_procurement_order` não recebe chave idempotente e `delivery_note_reference` não tem constraint UNIQUE; uma repetição parcial pode duplicar a recepção.
+- A API de recepção farmacêutica opera sobre `pharmacy.purchase_orders` e `pharmacy.purchase_order_items`, separadas das tabelas centrais `hospital.procurement_*`; falta mapeamento e idempotência.
+- A RPC de Diagnóstico `clinical.record_diagnostic_stock_movement` só movimenta lote existente e não recebe chave idempotente; falta criação transaccional do lote a partir da compra.
+- O adaptador de Património `public.api_register_received_procurement_asset` existe para linhas com quantidade exactamente 1 e `asset_id` ainda vazio; exige teste autenticado.
+- Não foi encontrada RPC contabilística de aquisição/recepção de compras; as RPCs existentes pesquisadas tratam regularização e reconciliação de pagamentos.
+- O schema vivo ainda não contém as colunas de destino da OT-020A nem as tabelas `general_stock_*`.
