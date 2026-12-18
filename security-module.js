@@ -20,6 +20,7 @@
       '<div class="toolbar"><select id="secRange" aria-label="Período"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><input id="secSearch" type="search" placeholder="Pesquisar acção, módulo ou utilizador" aria-label="Pesquisar auditoria"></div>'+
       '<div id="secNotice" class="notice" style="margin-top:14px">A carregar eventos autorizados…</div>'+
       '<div class="table-wrap"><table><thead><tr><th>Data e hora</th><th>Tipo</th><th>Acção</th><th>Recurso</th><th>Responsável</th><th>Unidade</th></tr></thead><tbody id="secRows"><tr><td colspan="6" class="empty">A carregar…</td></tr></tbody></table></div></section>'+
+      '<section class="panel"><div class="panel-head"><div><h2>Sessão e autenticação</h2><p class="small muted">Estado da sessão actualmente autenticada e factores de autenticação disponíveis.</p></div><button class="btn btn-outline" id="secPostureRefresh" type="button">Actualizar estado</button></div><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"><div class="stat"><div class="label">Nível de autenticação</div><div class="value" id="secAal" style="font-size:18px">A verificar…</div><div class="hint">Nível reportado pelo Supabase Auth</div></div><div class="stat"><div class="label">MFA registada</div><div class="value" id="secMfa" style="font-size:18px">A verificar…</div><div class="hint">Factores associados à conta</div></div><div class="stat"><div class="label">Expiração da sessão</div><div class="value" id="secSessionExpiry" style="font-size:15px">A verificar…</div><div class="hint">Sessão deste dispositivo</div></div></div><div class="toolbar" style="margin-top:14px"><button class="btn btn-outline" id="secLocalSignOut" type="button">Terminar sessão neste dispositivo</button><span class="small muted" id="secPostureNotice">Não altera sessões de outros dispositivos.</span></div></section>'+
       '<section class="panel"><h2>Controlos de segurança activos</h2><div class="two-col">'+
       '<div><span class="status">Activo</span><p class="small">Histórico de auditoria protegido contra UPDATE e DELETE.</p></div>'+
       '<div><span class="status">Activo</span><p class="small">Leitura condicionada à permissão institucional audit.read e às políticas RLS.</p></div>'+
@@ -41,7 +42,7 @@
     body.innerHTML=rows.map(e=>'<tr><td>'+esc(dateLabel(e.occurred_at))+'</td><td>'+esc(e.event_type)+'</td><td><b>'+esc(e.action)+'</b></td><td>'+esc(e.resource_type)+(e.resource_id?'<div class="small muted">'+esc(e.resource_id)+'</div>':'')+'</td><td>'+esc(e.actor_user_id||'Sistema')+'</td><td>'+esc(e.facility_id||'—')+'</td></tr>').join('');
   }
   async function load(){
-    const $=api().$;if(state.loading)return;state.loading=true;state.error=null;
+    const $=api().$;if(state.loading)return;state.loading=true;state.error=null;loadSessionPosture();
     if($('secNotice')){$('secNotice').className='notice';$('secNotice').textContent='A consultar o histórico autorizado…';}
     if($('secRows'))$('secRows').innerHTML='<tr><td colspan="6" class="empty">A carregar…</td></tr>';
     try{
@@ -62,11 +63,36 @@
       if($('secRows'))$('secRows').innerHTML='<tr><td colspan="6" class="empty">Consulta indisponível.</td></tr>';
     }finally{state.loading=false;}
   }
+  async function loadSessionPosture(){
+    const $=api().$;const auth=api().supabase&&api().supabase.auth;
+    if(!auth)return;
+    try{
+      const [sessionResult,aalResult,factorResult]=await Promise.all([
+        auth.getSession(),
+        auth.mfa.getAuthenticatorAssuranceLevel().catch(()=>({data:null})),
+        auth.mfa.listFactors().catch(()=>({data:null}))
+      ]);
+      const session=sessionResult.data&&sessionResult.data.session;
+      const aal=aalResult.data&&aalResult.data.currentLevel||'Indisponível';
+      const factors=factorResult.data?([...((factorResult.data.totp)||[]),...((factorResult.data.phone)||[])].filter(x=>x.status==='verified')):[];
+      if($('secAal'))$('secAal').textContent=aal;
+      if($('secMfa'))$('secMfa').textContent=factors.length?'Configurada ('+factors.length+')':'Não configurada';
+      if($('secSessionExpiry'))$('secSessionExpiry').textContent=session&&session.expires_at?dateLabel(session.expires_at*1000):'Indisponível';
+      if($('secPostureNotice'))$('secPostureNotice').textContent=factors.length?'A conta tem factores MFA verificados. A exigência de MFA depende da política institucional.':'Não foi detectado factor MFA verificado nesta conta.';
+    }catch(err){
+      if($('secAal'))$('secAal').textContent='Indisponível';
+      if($('secMfa'))$('secMfa').textContent='Indisponível';
+      if($('secSessionExpiry'))$('secSessionExpiry').textContent='Indisponível';
+      if($('secPostureNotice'))$('secPostureNotice').textContent='Não foi possível consultar o estado da sessão.';
+    }
+  }
   function bind(){
     const $=api().$;
     if($('secRefresh'))$('secRefresh').addEventListener('click',()=>load());
+    if($('secPostureRefresh'))$('secPostureRefresh').addEventListener('click',()=>loadSessionPosture());
+    if($('secLocalSignOut'))$('secLocalSignOut').addEventListener('click',async()=>{try{const {error}=await api().supabase.auth.signOut({scope:'local'});if(error)throw error;window.location.reload();}catch(err){api().toast(err.message||'Não foi possível terminar a sessão.','error');}});
     if($('secRange'))$('secRange').addEventListener('change',e=>{state.range=e.target.value;load();});
     if($('secSearch'))$('secSearch').addEventListener('input',e=>{state.search=e.target.value;paint();});
   }
-  window.NOVA_SecurityModule={render:render,bind:bind,load:load};
+  window.NOVA_SecurityModule={render:render,bind:bind,load:load,loadSessionPosture:loadSessionPosture};
 })();
