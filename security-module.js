@@ -25,7 +25,8 @@
       '<div><span class="status">Activo</span><p class="small">Leitura condicionada à permissão institucional audit.read e às políticas RLS.</p></div>'+
       '<div><span class="status">Activo</span><p class="small">Eventos associados à organização e, quando aplicável, à unidade.</p></div>'+
       '<div><span class="status warn">Pendente</span><p class="small">Revisão de sessões, autenticação reforçada e testes de isolamento multi-instituição.</p></div>'+
-      '</div></section>';
+      '</div></section>'+
+      '<section class="panel"><div class="panel-head"><div><h2>Segurança inteligente — análise de sinais</h2><p class="small muted">Detecção heurística local sobre eventos autorizados; não toma decisões nem bloqueia contas automaticamente.</p></div><span class="status">Monitorização assistida</span></div><div id="secIntelligence" class="notice">Aguardando eventos de auditoria.</div><p class="small muted">Os sinais são indicadores para revisão humana, não prova de incidente. A análise não utiliza conteúdo clínico nem dados de pacientes.</p></section>';
   }
   function visibleRows(){
     const q=state.search.trim().toLowerCase();
@@ -39,6 +40,19 @@
     const body=$('secRows');if(!body)return;
     if(!rows.length){body.innerHTML='<tr><td colspan="6" class="empty">Não existem eventos para os filtros seleccionados.</td></tr>';return;}
     body.innerHTML=rows.map(e=>'<tr><td>'+esc(dateLabel(e.occurred_at))+'</td><td>'+esc(e.event_type)+'</td><td><b>'+esc(e.action)+'</b></td><td>'+esc(e.resource_type)+(e.resource_id?'<div class="small muted">'+esc(e.resource_id)+'</div>':'')+'</td><td>'+esc(e.actor_user_id||'Sistema')+'</td><td>'+esc(e.facility_id||'—')+'</td></tr>').join('');
+    const signals=detectSignals(state.events),box=$('secIntelligence');
+    if(box){box.className=signals.length?'notice warn':'notice';box.innerHTML=signals.length?signals.map(x=>'<div style="margin:5px 0"><b>'+esc(x.title)+'</b><div>'+esc(x.detail)+'</div></div>').join(''):'Sem sinais de risco relevantes nos últimos 100 eventos consultados. A ausência de alertas não garante ausência de incidentes.';}
+  }
+  function detectSignals(events){
+    const now=Date.now(),recent=events.filter(e=>{const t=Date.parse(e.occurred_at||'');return Number.isFinite(t)&&now-t<=10*60*1000&&t<=now;});
+    const failures=events.filter(e=>/fail|denied|reject|blocked|invalid|unauthor|error/i.test([e.event_type,e.action].join(' ')));
+    const actorCounts=new Map();recent.forEach(e=>{const k=e.actor_user_id||'unknown';actorCounts.set(k,(actorCounts.get(k)||0)+1);});
+    const signals=[];
+    for(const [actor,count] of actorCounts)if(count>=20)signals.push({title:'Actividade concentrada num utilizador',detail:count+' eventos em 10 minutos. Identificador: '+actor+'. Rever legitimidade e contexto.'});
+    if(failures.length>=5)signals.push({title:'Aumento de operações falhadas ou recusadas',detail:failures.length+' eventos com indicadores de falha/recusa no conjunto consultado.'});
+    const actorFacilities=new Map();events.forEach(e=>{if(!e.actor_user_id||!e.facility_id)return;const t=Date.parse(e.occurred_at||'');if(!Number.isFinite(t)||now-t>60*60*1000||t>now)return;const set=actorFacilities.get(e.actor_user_id)||new Set();set.add(e.facility_id);actorFacilities.set(e.actor_user_id,set);});
+    for(const [actor,set] of actorFacilities)if(set.size>=3)signals.push({title:'Actividade em várias unidades num intervalo curto',detail:'O mesmo utilizador surge em '+set.size+' unidades na última hora. Identificador: '+actor+'. Confirmar se o acesso é esperado.'});
+    return signals.slice(0,8);
   }
   async function load(){
     const $=api().$;if(state.loading)return;state.loading=true;state.error=null;
