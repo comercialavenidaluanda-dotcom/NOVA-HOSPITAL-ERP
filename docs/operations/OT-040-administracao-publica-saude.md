@@ -139,3 +139,46 @@ Estas referências orientam requisitos; não constituem declaração de conformi
 - Nenhuma migração, alteração de schema, alteração de permissões, integração externa ou publicação é autorizada por este documento.
 - A próxima etapa técnica deve ser uma reconciliação read-only de Supabase e GitHub, seguida de desenho de solução e revisão do SQL completo, caso seja necessário.
 - Não marcar qualquer módulo público como concluído sem evidência de teste e aceitação.
+
+
+## 9. Evidência complementar da auditoria Supabase (19-12-2026)
+
+Projecto confirmado: `kpeoczaqxucumgunfweq`, estado `ACTIVE_HEALTHY`, PostgreSQL 17.11. Foram encontradas 383 migrações registadas.
+
+### Estruturas públicas já existentes
+
+O schema `budget` contém nove tabelas, todas com RLS activa e sem registos na data da consulta:
+
+- `funding_sources`
+- `programs`
+- `appropriations`
+- `commitments`
+- `expenditures`
+- `funding_receipts`
+- `appropriation_adjustments`
+- `payment_orders`
+- `workflow_events`
+
+As estruturas incluem fontes de financiamento, programas, dotações, valores reservados/comprometidos/liquidados/pagos, cabimentação, despesa, recebimentos, ajustamentos e ordens de pagamento. Foram também identificadas migrações de Dezembro de 2026 para execução orçamental, controlos de workflow, segregação de aprovação, liquidação de despesa e ordens de pagamento.
+
+**Conclusão revista:** existe fundação de backend para execução orçamental pública; não é correcto afirmar que o domínio está ausente. Contudo, zero registos e ausência de prova ponta-a-ponta não permitem declarar o circuito homologado ou operacional. É necessário localizar e testar a interface/workspace, RPCs, permissões, reconciliação contabilística e trilho de aprovação.
+
+### Avisos Supabase observados
+
+- Protecção contra palavras-passe comprometidas desactivada.
+- 12 funções `SECURITY DEFINER` executáveis por `authenticated`; rever cada assinatura, validação de autorização, `search_path`, privilégios e necessidade de exposição. O aviso não prova exploração.
+- 38 conjuntos de políticas permissivas sobrepostas.
+- 371 chaves estrangeiras sem índice de cobertura.
+- 382 índices sem utilização observada pelo advisor; não remover sem análise de carga e dependências.
+
+Os checks de segurança, desempenho e saúde foram devolvidos como completos. Os avisos acima permanecem e devem ser tratados por prioridade e com testes de regressão.
+
+### Próximas acções de auditoria
+
+1. Mapear as RPCs do schema `budget` e os respectivos grants/RLS, sem executar alterações.
+2. Encontrar a interface pública e confirmar se chama os RPCs correctos.
+3. Testar o ciclo dotação → cabimentação → compromisso → liquidação → ordem de pagamento → reconciliação, em transacção de teste revertida e com perfis distintos.
+4. Validar segregação entre quem solicita, aprova, liquida, autoriza e paga.
+5. Rever individualmente as 12 funções SECURITY DEFINER e as políticas sobrepostas antes de propor SQL correctivo.
+6. Confirmar se os 371 FKs e 382 índices foram avaliados em ambiente com carga representativa.
+
