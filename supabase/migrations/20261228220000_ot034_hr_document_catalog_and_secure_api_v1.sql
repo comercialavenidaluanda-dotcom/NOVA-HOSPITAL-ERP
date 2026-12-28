@@ -119,6 +119,7 @@ AS $function$
 DECLARE v_template documents.document_templates%rowtype; v_permission text; v_professional jsonb;
 BEGIN
  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING ERRCODE='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING ERRCODE='42501'; END IF;
  IF p_organization_id IS NULL OR NOT core.is_org_member(p_organization_id) THEN RAISE EXCEPTION 'ORGANIZATION_ACCESS_DENIED' USING ERRCODE='42501'; END IF;
  SELECT * INTO v_template FROM documents.document_templates
  WHERE organization_id=p_organization_id AND document_code=upper(trim(p_document_code));
