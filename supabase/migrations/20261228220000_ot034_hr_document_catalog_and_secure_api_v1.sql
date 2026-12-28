@@ -99,3 +99,12 @@ REVOKE ALL ON FUNCTION public.api_list_hr_issued_documents(uuid,timestamptz,time
 GRANT EXECUTE ON FUNCTION public.api_get_hr_document_templates(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.api_issue_hr_document(uuid,text,jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.api_list_hr_issued_documents(uuid,timestamptz,timestamptz,integer) TO authenticated;
+
+-- Harden the internal issuer: it is not a public/PostgREST entry point.
+-- The public API wrappers below perform authentication, organization and permission checks first.
+ALTER FUNCTION public.api_issue_document(uuid,text,uuid,text,uuid,jsonb) SECURITY DEFINER;
+ALTER FUNCTION public.api_issue_hr_document(uuid,text,jsonb) SECURITY DEFINER;
+REVOKE ALL ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uuid,jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.api_issue_document(uuid,text,uuid,text,uuid,jsonb) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.api_issue_document(uuid,text,uuid,text,uuid,jsonb) TO authenticated;
