@@ -145,3 +145,63 @@ BEGIN
  RETURN documents.issue_document_internal(p_organization_id,p_document_code,p_patient_id,p_related_resource_type,p_related_resource_id,p_content);
 END; $function$;
 REVOKE ALL ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
+
+
+-- Restrict PDF attachment for HR records and prevent silent replacement of an archived file.
+CREATE OR REPLACE FUNCTION documents.attach_issued_pdf(
+ p_organization_id uuid,p_document_id uuid,p_storage_path text,p_size_bytes bigint,p_sha256 text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path='pg_catalog','documents','core','auth'
+AS $function$
+DECLARE v_issued_by uuid; v_status text; v_template_config jsonb; v_existing_path text;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING ERRCODE='28000'; END IF;
+ IF NOT core.password_rotation_access_allowed() THEN RAISE EXCEPTION 'PASSWORD_UPDATE_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF NOT core.is_org_member(p_organization_id) THEN RAISE EXCEPTION 'ORGANIZATION_ACCESS_DENIED' USING ERRCODE='42501'; END IF;
+ IF p_storage_path !~ ('^'||p_organization_id::text||'/'||p_document_id::text||'/[^/]+[.]pdf$') THEN
+  RAISE EXCEPTION 'INVALID_PDF_STORAGE_PATH' USING ERRCODE='22023';
+ END IF;
+ IF p_size_bytes IS NULL OR p_size_bytes<1 OR p_size_bytes>20971520 THEN
+  RAISE EXCEPTION 'INVALID_PDF_SIZE' USING ERRCODE='22023';
+ END IF;
+ IF p_sha256 IS NULL OR p_sha256 !~ '^[0-9a-f]{64}$' THEN
+  RAISE EXCEPTION 'INVALID_PDF_SHA256' USING ERRCODE='22023';
+ END IF;
+ SELECT d.issued_by,d.document_status,t.template_config,d.pdf_storage_path
+ INTO v_issued_by,v_status,v_template_config,v_existing_path
+ FROM documents.issued_documents d
+ JOIN documents.document_templates t ON t.id=d.template_id
+ WHERE d.id=p_document_id AND d.organization_id=p_organization_id;
+ IF NOT FOUND OR v_status IN ('void','voided','cancelled') THEN
+  RAISE EXCEPTION 'DOCUMENT_NOT_FOUND_OR_NOT_ATTACHABLE' USING ERRCODE='P0002';
+ END IF;
+ IF v_existing_path IS NOT NULL THEN
+  RAISE EXCEPTION 'PDF_ALREADY_ATTACHED_REPLACEMENT_REQUIRES_SEPARATE_REVIEW' USING ERRCODE='23505';
+ END IF;
+ IF v_template_config->>'module_key'='hr' THEN
+  IF NOT (v_issued_by=auth.uid() OR core.has_org_permission(p_organization_id,'documents.issue.admin')) THEN
+   RAISE EXCEPTION 'HR_PDF_ATTACHMENT_PERMISSION_REQUIRED' USING ERRCODE='42501';
+  END IF;
+ ELSE
+  IF NOT (
+   v_issued_by=auth.uid()
+   OR core.has_org_permission(p_organization_id,'documents.issue')
+   OR core.has_org_permission(p_organization_id,'reception.queue.manage')
+   OR (nullif(v_template_config->>'required_permission','') IS NOT NULL
+       AND core.has_org_permission(p_organization_id,v_template_config->>'required_permission'))
+  ) THEN
+   RAISE EXCEPTION 'DOCUMENT_PDF_ATTACHMENT_PERMISSION_REQUIRED' USING ERRCODE='42501';
+  END IF;
+ END IF;
+ UPDATE documents.issued_documents d
+ SET pdf_storage_path=p_storage_path,pdf_mime_type='application/pdf',
+     pdf_size_bytes=p_size_bytes,pdf_sha256=p_sha256,pdf_generated_at=now()
+ WHERE d.id=p_document_id AND d.organization_id=p_organization_id
+   AND d.pdf_storage_path IS NULL
+   AND d.document_status NOT IN ('void','voided','cancelled');
+ IF NOT FOUND THEN RAISE EXCEPTION 'PDF_ALREADY_ATTACHED_OR_DOCUMENT_CHANGED' USING ERRCODE='23505'; END IF;
+ RETURN true;
+END;
+$function$;
