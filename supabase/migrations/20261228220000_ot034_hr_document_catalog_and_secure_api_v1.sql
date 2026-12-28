@@ -108,3 +108,39 @@ REVOKE ALL ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uui
 GRANT EXECUTE ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uuid,jsonb) TO service_role;
 REVOKE ALL ON FUNCTION public.api_issue_document(uuid,text,uuid,text,uuid,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.api_issue_document(uuid,text,uuid,text,uuid,jsonb) TO authenticated;
+
+-- A template-specific permission is mandatory; the broad documents.issue permission
+-- must not override a template's explicit permission requirement.
+CREATE OR REPLACE FUNCTION public.api_issue_document(
+ p_organization_id uuid,p_document_code text,p_patient_id uuid,p_related_resource_type text,p_related_resource_id uuid,p_content jsonb)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $function$
+DECLARE v_template documents.document_templates%rowtype; v_permission text; v_professional jsonb;
+BEGIN
+ IF auth.uid() IS NULL THEN RAISE EXCEPTION 'AUTHENTICATION_REQUIRED' USING ERRCODE='28000'; END IF;
+ IF p_organization_id IS NULL OR NOT core.is_org_member(p_organization_id) THEN RAISE EXCEPTION 'ORGANIZATION_ACCESS_DENIED' USING ERRCODE='42501'; END IF;
+ SELECT * INTO v_template FROM documents.document_templates
+ WHERE organization_id=p_organization_id AND document_code=upper(trim(p_document_code));
+ IF NOT FOUND OR NOT v_template.enabled THEN RAISE EXCEPTION 'DOCUMENT_TEMPLATE_NOT_FOUND_OR_DISABLED' USING ERRCODE='P0002'; END IF;
+ IF v_template.category='financial' THEN RAISE EXCEPTION 'FINANCIAL_DOCUMENT_MUST_USE_FINANCE_FINALIZATION' USING ERRCODE='42501'; END IF;
+ v_permission:=nullif(v_template.template_config->>'required_permission','');
+ IF v_permission IS NOT NULL THEN
+  IF NOT core.has_org_permission(p_organization_id,v_permission) THEN RAISE EXCEPTION 'DOCUMENT_ISSUE_PERMISSION_REQUIRED' USING ERRCODE='42501'; END IF;
+ ELSIF NOT core.has_org_permission(p_organization_id,'documents.issue') THEN
+  RAISE EXCEPTION 'DOCUMENT_ISSUE_PERMISSION_REQUIRED' USING ERRCODE='42501';
+ END IF;
+ IF coalesce((v_template.template_config->>'patient_required')::boolean,false) AND p_patient_id IS NULL THEN
+  RAISE EXCEPTION 'PATIENT_REQUIRED_FOR_DOCUMENT' USING ERRCODE='22023';
+ END IF;
+ IF coalesce((v_template.template_config->>'requires_professional')::boolean,false) THEN
+  SELECT jsonb_build_object('professional_id',p.id,'professional_name',p.full_name,'professional_code',p.professional_code,'license_number',p.license_number,'department_id',p.department_id)
+  INTO v_professional FROM hospital.professionals p
+  WHERE p.organization_id=p_organization_id AND p.user_id=auth.uid() AND p.status='active'
+  ORDER BY p.created_at DESC LIMIT 1;
+  IF v_professional IS NULL THEN RAISE EXCEPTION 'ACTIVE_HOSPITAL_PROFESSIONAL_PROFILE_REQUIRED' USING ERRCODE='42501'; END IF;
+  p_content:=p_content || jsonb_build_object('responsible_professional',v_professional,'professional_validation_status','identified');
+ END IF;
+ RETURN documents.issue_document_internal(p_organization_id,p_document_code,p_patient_id,p_related_resource_type,p_related_resource_id,p_content);
+END; $function$;
+REVOKE ALL ON FUNCTION documents.issue_document_internal(uuid,text,uuid,text,uuid,jsonb) FROM PUBLIC,anon,authenticated;
