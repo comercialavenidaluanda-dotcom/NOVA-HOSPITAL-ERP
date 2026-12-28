@@ -33,7 +33,7 @@ async function uploadIssuedPdf(d,file){
  if(file.type!=='application/pdf'&&!/\\.pdf$/i.test(file.name||''))throw new Error('Apenas ficheiros PDF são permitidos.');
  if(file.size<1||file.size>20*1024*1024)throw new Error('O PDF deve ter entre 1 byte e 20 MB.');
  if(!window.crypto?.subtle)throw new Error('O navegador não disponibiliza validação SHA-256 segura.');
- const bytes=await file.arrayBuffer(),digest=await crypto.subtle.digest('SHA-256',bytes);
+ const bytes=await file.arrayBuffer();if(new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw new Error('O ficheiro seleccionado não contém um cabeçalho PDF válido.');const digest=await crypto.subtle.digest('SHA-256',bytes);
  const sha256=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,'0')).join('');
  const path=org()+'/'+d.id+'/'+d.id+'-'+Date.now()+'.pdf';
  const {error:uploadError}=await A.supabase.storage.from('hospital-documents').upload(path,file,{contentType:'application/pdf',cacheControl:'3600',upsert:false});
