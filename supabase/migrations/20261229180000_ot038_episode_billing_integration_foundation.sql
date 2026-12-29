@@ -197,8 +197,13 @@ DECLARE
   v_invoice_id uuid;
   v_org_id uuid;
 BEGIN
-  v_invoice_id := COALESCE(NEW.invoice_id, OLD.invoice_id);
-  v_org_id := COALESCE(NEW.organization_id, OLD.organization_id);
+  IF TG_OP = 'DELETE' THEN
+    v_invoice_id := OLD.invoice_id;
+    v_org_id := OLD.organization_id;
+  ELSE
+    v_invoice_id := NEW.invoice_id;
+    v_org_id := NEW.organization_id;
+  END IF;
 
   SELECT i.total_amount INTO v_invoice_total
   FROM finance.invoices i
@@ -213,7 +218,7 @@ BEGIN
   WHERE a.invoice_id = v_invoice_id
     AND a.organization_id = v_org_id
     AND a.allocation_status <> 'cancelled'
-    AND (TG_OP = 'INSERT' OR a.id <> OLD.id);
+    AND (TG_OP <> 'UPDATE' OR a.id <> OLD.id);
 
   IF TG_OP <> 'DELETE' AND NEW.allocation_status <> 'cancelled' THEN
     v_allocated := v_allocated + NEW.allocated_amount;
@@ -223,7 +228,10 @@ BEGIN
     RAISE EXCEPTION 'PAYER_ALLOCATIONS_EXCEED_INVOICE_TOTAL';
   END IF;
 
-  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
 END;
 $function$;
 
