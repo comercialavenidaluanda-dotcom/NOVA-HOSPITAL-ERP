@@ -27,6 +27,14 @@ CREATE INDEX IF NOT EXISTS invoices_episode_history_idx
   ON finance.invoices (organization_id, admission_id, issue_date DESC)
   WHERE admission_id IS NOT NULL;
 
+-- Cash-receiving operators must be able to resolve the invoice in the payment
+-- trigger; otherwise invoice RLS would hide it from users with cash.receive only.
+DROP POLICY IF EXISTS finance_invoices_cash_receive_read ON finance.invoices;
+CREATE POLICY finance_invoices_cash_receive_read
+ON finance.invoices
+FOR SELECT TO authenticated
+USING (core.has_org_permission(organization_id, 'finance.cash.receive'));
+
 -- Payments inherit the episode from the invoice, preventing cross-episode attribution.
 ALTER TABLE finance.payments
   ADD COLUMN IF NOT EXISTS admission_id uuid;
